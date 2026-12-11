@@ -20,4 +20,7 @@ export async function parseBody<T extends z.ZodType>(
   return { data: result.data };
 }
 
-export const OFFLINE_MESSAGE = "Checkout opens soon. Your cart is saved on this device.";
+export const OFFLINE_MESSAGE = {
+  es: "El pago estará disponible muy pronto. Tu carrito queda guardado en este dispositivo.",
+  en: "Checkout opens soon. Your cart is saved on this device.",
+};

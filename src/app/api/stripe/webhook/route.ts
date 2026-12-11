@@ -42,7 +42,6 @@ async function fulfill(stripe: Stripe, session: Stripe.Checkout.Session) {
     total: session.amount_total,
     currency: session.currency,
     items: lines.map((l) => `${l.quantity} × ${l.description}`),
-    bespokeIdea: notes.bespoke_idea || undefined,
     giftNote: notes.gift_note || undefined,
     shipping: session.collected_information?.shipping_details,
   });

@@ -4,91 +4,96 @@ import { useSyncExternalStore } from "react";
 import { findProduct } from "./catalog";
 import type { CartLine } from "./schemas";
 
-// The cart lives in the browser (saved to localStorage), and the drawer's
-// open state lives here too so any "Add to cart" button can open it.
+// The cart lives in the browser (saved to localStorage), together with the
+// cart drawer's and search window's open state, and recently viewed products.
 
-interface CartState {
+interface State {
   lines: CartLine[];
-  open: boolean;
+  recent: string[];
+  cartOpen: boolean;
+  searchOpen: boolean;
 }
 
-const KEY = "cart-v1";
-const EMPTY: CartState = { lines: [], open: false };
-let state: CartState = EMPTY;
+const CART_KEY = "nanudi-cart";
+const RECENT_KEY = "nanudi-recent";
+const EMPTY: State = { lines: [], recent: [], cartOpen: false, searchOpen: false };
+let state: State = EMPTY;
 let loaded = false;
 const listeners = new Set<() => void>();
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+  } catch {
+    return fallback; // Private mode or corrupted data.
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage unavailable: still works for this visit.
+  }
+}
 
 function load() {
   if (loaded) return;
   loaded = true;
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as CartLine[];
-    // Drop anything that's been removed from the catalog since.
-    const lines = saved.filter((l) => findProduct(l.slug)?.options.some((o) => o.id === l.optionId));
-    state = { ...state, lines };
-  } catch {
-    // Private mode or corrupted data: start empty.
-  }
+  const lines = read<CartLine[]>(CART_KEY, []).filter((l) => findProduct(l.slug));
+  const recent = read<string[]>(RECENT_KEY, []).filter((s) => findProduct(s));
+  state = { ...state, lines, recent };
 }
 
-function set(next: Partial<CartState>) {
+function set(next: Partial<State>) {
   state = { ...state, ...next };
-  if (next.lines) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state.lines));
-    } catch {
-      // Storage unavailable: the cart still works for this visit.
-    }
-  }
+  if (next.lines) write(CART_KEY, state.lines);
+  if (next.recent) write(RECENT_KEY, state.recent);
   listeners.forEach((l) => l());
 }
 
 function subscribe(listener: () => void) {
-  load();
+  if (!loaded) {
+    load();
+    queueMicrotask(() => listeners.forEach((l) => l()));
+  }
   listeners.add(listener);
-  listener();
   return () => listeners.delete(listener);
 }
 
-export function useCart() {
+export function useStore() {
   return useSyncExternalStore(subscribe, () => state, () => EMPTY);
 }
 
-export const cart = {
-  add(slug: string, optionId: string, qty = 1) {
+export const store = {
+  add(slug: string, qty = 1, open = true) {
     load();
     const lines = [...state.lines];
-    const existing = lines.findIndex((l) => l.slug === slug && l.optionId === optionId);
-    if (existing >= 0) {
-      const line = lines[existing]!;
-      lines[existing] = { ...line, qty: Math.min(10, line.qty + qty) };
-    } else {
-      lines.push({ slug, optionId, qty });
-    }
-    set({ lines, open: true });
+    const i = lines.findIndex((l) => l.slug === slug);
+    if (i >= 0) lines[i] = { slug, qty: Math.min(10, lines[i]!.qty + qty) };
+    else lines.push({ slug, qty });
+    set({ lines, cartOpen: open || state.cartOpen, searchOpen: false });
   },
-  setQty(index: number, qty: number) {
-    const lines = state.lines
-      .map((l, i) => (i === index ? { ...l, qty: Math.min(10, qty) } : l))
-      .filter((l) => l.qty > 0);
+  setQty(slug: string, qty: number) {
+    const lines = state.lines.map((l) => (l.slug === slug ? { ...l, qty: Math.min(10, qty) } : l)).filter((l) => l.qty > 0);
     set({ lines });
   },
-  clear() {
-    set({ lines: [] });
+  clear: () => set({ lines: [] }),
+  openCart: () => set({ cartOpen: true, searchOpen: false }),
+  closeCart: () => set({ cartOpen: false }),
+  openSearch: () => set({ searchOpen: true, cartOpen: false }),
+  closeSearch: () => set({ searchOpen: false }),
+  viewed(slug: string) {
+    load();
+    set({ recent: [slug, ...state.recent.filter((s) => s !== slug)].slice(0, 8) });
   },
-  open() {
-    set({ open: true });
-  },
-  close() {
-    set({ open: false });
-  },
+  clearRecent: () => set({ recent: [] }),
 };
 
-/** Cart lines joined with their product and option, for display. */
-export function detailed(lines: CartLine[]) {
-  return lines.flatMap((line, index) => {
+/** Cart lines joined with their products, for display. */
+export function cartItems(lines: CartLine[]) {
+  return lines.flatMap((line) => {
     const product = findProduct(line.slug);
-    const option = product?.options.find((o) => o.id === line.optionId);
-    return product && option ? [{ ...line, index, product, option, total: option.price * line.qty }] : [];
+    return product ? [{ ...line, product, total: product.price * line.qty }] : [];
   });
 }

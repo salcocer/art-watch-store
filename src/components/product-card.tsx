@@ -1,45 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { cart } from "@/lib/cart";
-import { findCollection, money, type Product } from "@/lib/catalog";
-import { WatchArt } from "./watch-art";
+import { fmt, localePath } from "@/i18n/config";
+import { store } from "@/lib/cart";
+import { isSoldOut, money, type Product } from "@/lib/catalog";
+import { Icon } from "./icons";
+import { useI18n } from "./i18n-provider";
+import { ProductThumb } from "./product-thumb";
 
-export function ProductCard({ product }: { product: Product }) {
-  const first = product.options[0]!;
-  const alt = product.options[1];
-  const from = Math.min(...product.options.map((o) => o.price));
-  const sale = product.compareAt && product.compareAt > from;
+export function ProductCard({ product, sizes = "(max-width: 760px) 50vw, 20vw" }: { product: Product; sizes?: string }) {
+  const { lang, ui } = useI18n();
+  const href = localePath(lang, `/products/${product.slug}`);
+  const soldOut = isSoldOut(product);
   return (
     <article className="card">
       <div className="card-media">
-        <Link href={`/shop/${product.slug}`} className="card-media-link" aria-label={product.name}>
-        {sale ? <span className="badge badge-sale">−{Math.round((1 - from / product.compareAt!) * 100)}%</span> : product.badge && <span className="badge">{product.badge}</span>}
-        <WatchArt className="card-art" art={product.art} finish={first.case} id={`card-${product.slug}`} label={product.name} />
-        {alt && <WatchArt className="card-art card-art-alt" art={product.art} finish={alt.case} id={`card-alt-${product.slug}`} label="" />}
+        <Link href={href} className="card-link" aria-label={product.name}>
+          <ProductThumb product={product} id={`card-${product.slug}`} sizes={sizes} />
+          <div className="card-alt">
+            <ProductThumb product={product} id={`card-alt-${product.slug}`} sizes={sizes} index={1} />
+          </div>
         </Link>
-        <button className="card-add" onClick={() => cart.add(product.slug, first.id)}>
-          Add to cart
-        </button>
+        <Badges product={product} />
+        {!soldOut && (
+          <button className="card-quick" onClick={() => store.add(product.slug)} aria-label={fmt(ui.product.quickAdd, { name: product.name })}>
+            <Icon name="bagPlus" size={18} />
+          </button>
+        )}
       </div>
       <div className="card-body">
-        <p className="eyebrow">{findCollection(product.collection)?.name ?? "Bespoke"}</p>
-        <h3>
-          <Link href={`/shop/${product.slug}`}>{product.name}</Link>
+        {product.tag && <p className="product-tag">{ui.tags[product.tag]}</p>}
+        <h3 className="card-title">
+          <Link href={href}>{product.name}</Link>
         </h3>
         <p className="card-price">
-          {product.options.length > 1 && <span className="muted">From </span>}
-          {money(from)}
-          {sale && <s className="muted">{money(product.compareAt!)}</s>}
+          {product.compareAt && <s>{money(product.compareAt, lang)}</s>}
+          <span className={product.compareAt ? "sale" : undefined}>{money(product.price, lang)}</span>
         </p>
       </div>
     </article>
   );
 }
 
+export function Badges({ product }: { product: Product }) {
+  const { ui } = useI18n();
+  const list: { text: string; cls: string }[] = [];
+  if (isSoldOut(product)) list.push({ text: ui.badges.soldOut, cls: "badge-navy" });
+  if (product.tag === "unique") list.push({ text: ui.tags.unique, cls: "badge-teal" });
+  if (product.compareAt) list.push({ text: `−${Math.round((1 - product.price / product.compareAt) * 100)}%`, cls: "badge-orange" });
+  if (product.badges?.includes("signUp")) list.push({ text: ui.badges.signUp, cls: "badge-ink" });
+  if (product.badges?.includes("new")) list.push({ text: ui.badges.new, cls: "badge-cream" });
+  if (!list.length) return null;
+  return (
+    <div className="badges">
+      {list.map((b) => (
+        <span key={b.text} className={`badge ${b.cls}`}>
+          {b.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function ProductGrid({ products }: { products: Product[] }) {
   return (
-    <div className="grid-products">
+    <div className="product-grid">
       {products.map((p) => (
         <ProductCard key={p.slug} product={p} />
       ))}
