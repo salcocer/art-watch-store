@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+*.tsbuildinfo
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Vercel
+.vercel/
+
+# Local env files (keep .env.example)
+.env*
+!.env.example
+
