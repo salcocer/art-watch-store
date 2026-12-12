@@ -27,4 +27,4 @@ export const newsletterRequest = z.object({
 });
 
 export type CartLine = z.infer<typeof cartLine>;
-export type CheckoutResponse = { url: string };
+export type CheckoutResponse = { clientSecret: string };

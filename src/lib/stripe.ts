@@ -51,17 +51,7 @@ export function priceCart(lines: CartLine[], lang: "es" | "en") {
   return { items };
 }
 
-// The checkout page wears the store's look whatever Stripe account it runs on.
-// Colors match --cream and --teal in globals.css.
-const BRANDING: Stripe.Checkout.SessionCreateParams.BrandingSettings = {
-  display_name: STORE.name,
-  background_color: "#f9f4e4",
-  button_color: "#40bec1",
-  font_family: "montserrat",
-  border_style: "rounded",
-};
-
-/** Creates a Stripe Checkout page for the whole cart. */
+/** Creates a Checkout Session for the whole cart, paid in the form on /checkout. */
 export async function createCheckoutSession(
   stripe: Stripe,
   input: { items: Stripe.Checkout.SessionCreateParams.LineItem[]; lang: "es" | "en"; baseUrl: string },
@@ -69,18 +59,19 @@ export async function createCheckoutSession(
   const { items, lang, baseUrl } = input;
   const prefix = lang === "es" ? "" : `/${lang}`;
   return stripe.checkout.sessions.create({
+    ui_mode: "form",
     mode: "payment",
-    origin_context: "web",
     locale: lang,
-    branding_settings: BRANDING,
-    // Groups these sessions in the Stripe dashboard.
-    integration_identifier: "nanudi_cart_kqvmzwtp",
+    // Groups these sessions in the Stripe dashboard (set in Checkout Studio).
+    integration_identifier: "custom_embedded_web_0001",
     line_items: items,
     // VAT for the buyer's country, collected only where the business has a
     // tax registration in Stripe (Dashboard → Tax → Registrations).
     automatic_tax: { enabled: true },
     // Shows prices in the buyer's own currency (Poland, Sweden...); you're paid in euros.
     adaptive_pricing: { enabled: true },
+    billing_address_collection: "auto",
+    submit_type: "auto",
     custom_fields: [
       {
         key: "gift_note",
@@ -94,7 +85,7 @@ export async function createCheckoutSession(
     ...checkoutShipping(lang),
     phone_number_collection: { enabled: true },
     allow_promotion_codes: true,
-    success_url: `${baseUrl}${prefix}/thanks?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${baseUrl}${prefix}/collections/all?cart=open`,
+    // Where the form sends the shopper after paying.
+    return_url: `${baseUrl}${prefix}/thanks?session_id={CHECKOUT_SESSION_ID}`,
   });
 }

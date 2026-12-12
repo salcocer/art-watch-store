@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { localePath } from "@/i18n/config";
 import { cartItems, store, useStore } from "@/lib/cart";
 import { money } from "@/lib/catalog";
-import type { CheckoutResponse } from "@/lib/schemas";
 import { Icon } from "./icons";
 import { useI18n } from "./i18n-provider";
 import { ProductThumb } from "./product-thumb";
@@ -15,8 +14,6 @@ export function CartDrawer() {
   const { lines, cartOpen } = useStore();
   const items = cartItems(lines);
   const subtotal = items.reduce((sum, i) => sum + i.total, 0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!cartOpen) return;
@@ -28,24 +25,6 @@ export function CartDrawer() {
       document.body.style.overflow = "";
     };
   }, [cartOpen]);
-
-  async function checkout() {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: lines, lang }),
-      });
-      const body = (await res.json()) as Partial<CheckoutResponse> & { error?: string };
-      if (!res.ok || !body.url) throw new Error(body.error ?? ui.cart.failed);
-      window.location.href = body.url;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : ui.cart.failed);
-      setBusy(false);
-    }
-  }
 
   return (
     <div className={`drawer-root${cartOpen ? " is-open" : ""}`} aria-hidden={!cartOpen}>
@@ -108,11 +87,10 @@ export function CartDrawer() {
                 <span>{money(subtotal, lang)}</span>
               </div>
               <p className="muted small">{ui.cart.taxNote}</p>
-              {error && <p className="form-error">{error}</p>}
-              <button className="btn btn-teal btn-block" onClick={checkout} disabled={busy}>
+              <Link className="btn btn-teal btn-block" href={localePath(lang, "/checkout")} onClick={store.closeCart}>
                 <Icon name="bag" size={18} />
-                {busy ? ui.cart.opening : ui.cart.checkout}
-              </button>
+                {ui.cart.checkout}
+              </Link>
             </div>
           </>
         )}

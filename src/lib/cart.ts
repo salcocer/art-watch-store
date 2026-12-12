@@ -12,11 +12,13 @@ interface State {
   recent: string[];
   cartOpen: boolean;
   searchOpen: boolean;
+  /** False until the saved cart has been read from localStorage. */
+  ready: boolean;
 }
 
 const CART_KEY = "nanudi-cart";
 const RECENT_KEY = "nanudi-recent";
-const EMPTY: State = { lines: [], recent: [], cartOpen: false, searchOpen: false };
+const EMPTY: State = { lines: [], recent: [], cartOpen: false, searchOpen: false, ready: false };
 let state: State = EMPTY;
 let loaded = false;
 const listeners = new Set<() => void>();
@@ -42,7 +44,7 @@ function load() {
   loaded = true;
   const lines = read<CartLine[]>(CART_KEY, []).filter((l) => findProduct(l.slug));
   const recent = read<string[]>(RECENT_KEY, []).filter((s) => findProduct(s));
-  state = { ...state, lines, recent };
+  state = { ...state, lines, recent, ready: true };
 }
 
 function set(next: Partial<State>) {

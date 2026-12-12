@@ -38,15 +38,16 @@ Every page also exists in English under `/en`, for example `/en/products/raijin`
 ## How checkout works
 
 1. Customers add watches (and straps from "Complete your set") to the cart.
-2. **Checkout** sends only product slugs and quantities to `/api/checkout`. The server looks up every price in `catalog.ts` and refuses sold-out or over-stock lines, so nobody can change a price from the browser.
-3. The server creates a Stripe Checkout page in the shopper's language, in euros, with free tracked shipping to Spain and the EU and an optional gift note. Stripe Tax works out the VAT inside each price for the buyer's country (see [VAT](#vat)), and shoppers outside the euro zone (Poland, Sweden...) can see prices in their own currency.
-4. Stripe sends the customer to `/thanks`, which empties the cart. The **webhook** is what confirms payment: it checks Stripe's signature, then logs the order.
+2. **Check out** opens `/checkout`, which sends only product slugs and quantities to `/api/checkout`. The server looks up every price in `catalog.ts` and refuses sold-out or over-stock lines, so nobody can change a price from the browser.
+3. The server creates a Checkout Session in the shopper's language, in euros, with free tracked shipping to Spain and the EU and an optional gift note. Stripe Tax works out the VAT inside each price for the buyer's country (see [VAT](#vat)), and shoppers outside the euro zone (Poland, Sweden...) can see prices in their own currency.
+4. `/checkout` shows Stripe's payment form (loaded from js.stripe.com, in the store's colors) beside an order summary with the shipping and VAT Stripe calculated. Card details go straight to Stripe and never touch this site.
+5. After paying, Stripe sends the customer to `/thanks`, which empties the cart. The **webhook** is what confirms payment: it checks Stripe's signature, then logs the order.
 
 Orders live in the Stripe dashboard under **Payments**. To keep your own order list or send confirmation emails, add it to `fulfill()` in `src/app/api/stripe/webhook/route.ts`.
 
 ## VAT
 
-For every Stripe setting, test vs. live mode, and the launch checklist, see [docs/stripe.md](docs/stripe.md).
+For every Stripe setting and test vs. live mode, see [docs/stripe.md](docs/stripe.md). What's left to set up is in [STRIPE_INTEGRATION_TODO.md](STRIPE_INTEGRATION_TODO.md).
 
 Prices in `catalog.ts` include VAT. Checkout turns on Stripe Tax with every price marked VAT-inclusive, so the shopper always pays the listed price and Stripe records how much of it is VAT. Watches use Stripe's *Watches* tax code, straps and storage cases *General – Tangible Goods*, and shipping *Shipping* (`TAX_CODE` in `src/lib/stripe.ts`).
 
@@ -78,6 +79,7 @@ If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` s
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Website | The site's address, where Stripe sends customers back to |
 | `STRIPE_SECRET_KEY` | API routes only | `sk_test_...` until launch |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Checkout page | `pk_test_...` until launch. Public by design |
 | `STRIPE_WEBHOOK_SECRET` | Webhook route | `whsec_...`: from `stripe listen` locally, from the dashboard endpoint in production |
 | `RESEND_API_KEY` | Form routes | Optional. Turns on the contact, bespoke and newsletter forms |
 | `CONTACT_TO` | Form routes | The inbox that receives form messages |

@@ -4,7 +4,8 @@ import { jsonError, OFFLINE_MESSAGE, parseBody } from "@/lib/http";
 import { checkoutRequest, type CheckoutResponse } from "@/lib/schemas";
 import { createCheckoutSession, getStripe, priceCart } from "@/lib/stripe";
 
-// Starts Stripe Checkout for everything in the cart.
+// Creates a Checkout Session for everything in the cart. The browser shows it
+// in the payment form on /checkout using the client secret.
 export async function POST(request: Request) {
   const parsed = await parseBody(request, checkoutRequest);
   if ("response" in parsed) return parsed.response;
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
 
   try {
     const session = await createCheckoutSession(stripe, { items: cart.items, lang, baseUrl: siteUrl(request) });
-    return NextResponse.json({ url: session.url! } satisfies CheckoutResponse);
+    return NextResponse.json({ clientSecret: session.client_secret! } satisfies CheckoutResponse);
   } catch (error) {
     console.error("checkout session failed", error);
     return jsonError(lang === "es" ? "No hemos podido abrir el pago. Inténtalo de nuevo." : "We couldn't start checkout. Please try again.", 500);
