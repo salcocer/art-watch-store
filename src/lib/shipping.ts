@@ -22,6 +22,8 @@ export function checkoutShipping(lang: "es" | "en") {
           type: "fixed_amount" as const,
           display_name: name,
           fixed_amount: { amount: fee * 100, currency: STORE.currency },
+          tax_behavior: "inclusive" as const,
+          tax_code: "txcd_92010001", // Shipping
           delivery_estimate: {
             minimum: { unit: "business_day" as const, value: 6 },
             maximum: { unit: "business_day" as const, value: 13 },

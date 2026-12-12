@@ -39,10 +39,18 @@ Every page also exists in English under `/en`, for example `/en/products/raijin`
 
 1. Customers add watches (and straps from "Complete your set") to the cart.
 2. **Checkout** sends only product slugs and quantities to `/api/checkout`. The server looks up every price in `catalog.ts` and refuses sold-out or over-stock lines, so nobody can change a price from the browser.
-3. The server creates a Stripe Checkout page in the shopper's language, in euros, with free tracked shipping to Spain and the EU and an optional gift note.
+3. The server creates a Stripe Checkout page in the shopper's language, in euros, with free tracked shipping to Spain and the EU and an optional gift note. Stripe Tax works out the VAT inside each price for the buyer's country (see [VAT](#vat)), and shoppers outside the euro zone (Poland, Sweden...) can see prices in their own currency.
 4. Stripe sends the customer to `/thanks`, which empties the cart. The **webhook** is what confirms payment: it checks Stripe's signature, then logs the order.
 
 Orders live in the Stripe dashboard under **Payments**. To keep your own order list or send confirmation emails, add it to `fulfill()` in `src/app/api/stripe/webhook/route.ts`.
+
+## VAT
+
+For every Stripe setting, test vs. live mode, and the launch checklist, see [docs/stripe.md](docs/stripe.md).
+
+Prices in `catalog.ts` include VAT. Checkout turns on Stripe Tax with every price marked VAT-inclusive, so the shopper always pays the listed price and Stripe records how much of it is VAT. Watches use Stripe's *Watches* tax code, straps and storage cases *General – Tangible Goods*, and shipping *Shipping* (`TAX_CODE` in `src/lib/stripe.ts`).
+
+**Stripe only collects VAT where you've added a tax registration.** With none, every order shows €0 VAT and no error. In the Stripe dashboard, under **Tax → Registrations**, add Spain, and add the EU One Stop Shop (OSS) if you've registered for it. Ask your tax advisor which one applies: under €10,000 a year of sales to consumers in other EU countries you charge Spanish VAT everywhere; above it, you charge each buyer's country's VAT, usually declared through OSS. Do this separately in test mode and in live mode.
 
 ## Run it locally
 
@@ -59,10 +67,10 @@ npm run typecheck
 For payments, copy `.env.example` to `.env.local` and add your Stripe **test** keys. Then forward Stripe's webhook with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
 ```sh
-stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded --forward-to localhost:3000/api/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:3000/api/stripe/webhook
 ```
 
-It prints a `whsec_...` secret: put it in `STRIPE_WEBHOOK_SECRET`. Pay with Stripe's test card `4242 4242 4242 4242`.
+If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` so it listens to this one. It prints a `whsec_...` secret: put it in `STRIPE_WEBHOOK_SECRET`. Pay with Stripe's test card `4242 4242 4242 4242`.
 
 ### Keys
 
@@ -91,5 +99,6 @@ Git ignores every `.env*` file except `.env.example`. `src/lib/stripe.ts` and `s
 - The WhatsApp number, Instagram, TikTok and YouTube links in `STORE`.
 - Real photos for products, collections, hero slides and page headers.
 - The promises: build time (5 to 7 days), 24-hour testing, 2-year warranty, free first battery, free EU shipping, 14-day returns, 10% newsletter discount, support hours. Keep only what you actually offer, and create the 10% code in Stripe if you keep that offer.
+- Your VAT registrations in Stripe, in live mode (see [VAT](#vat)).
 - The policy pages are starting templates: have them checked before launch.
 - Bespoke gallery titles are examples of the kind of commissions you take; swap in real ones with photos.

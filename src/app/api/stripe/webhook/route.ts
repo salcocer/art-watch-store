@@ -25,7 +25,14 @@ export async function POST(request: Request) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object;
-      if (session.payment_status === "paid") await fulfill(stripe, session);
+      // "no_payment_required" is an order too: a 100% promotion code.
+      if (session.payment_status !== "unpaid") await fulfill(stripe, session);
+      break;
+    }
+    case "checkout.session.async_payment_failed": {
+      // A delayed method (a bank debit, say) failed after checkout: no order.
+      const session = event.data.object;
+      console.warn("order payment failed", { session: session.id, email: session.customer_details?.email });
       break;
     }
   }
@@ -33,13 +40,17 @@ export async function POST(request: Request) {
   return NextResponse.json({ received: true });
 }
 
-async function fulfill(stripe: Stripe, session: Stripe.Checkout.Session) {
+async function fulfill(stripe: Stripe, event: Stripe.Checkout.Session) {
+  // Read the session fresh: events can arrive late, twice, or out of order.
+  const session = await stripe.checkout.sessions.retrieve(event.id);
+  if (session.payment_status === "unpaid") return;
   const { data: lines } = await stripe.checkout.sessions.listLineItems(session.id, { limit: 50 });
   const notes = Object.fromEntries((session.custom_fields ?? []).map((f) => [f.key, f.text?.value ?? ""]));
   console.log("order paid", {
     session: session.id,
     email: session.customer_details?.email,
     total: session.amount_total,
+    vat: session.total_details?.amount_tax,
     currency: session.currency,
     items: lines.map((l) => `${l.quantity} × ${l.description}`),
     giftNote: notes.gift_note || undefined,
