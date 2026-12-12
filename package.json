@@ -4,27 +4,37 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/db-migrate.mjs && next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.5.0",
+    "@vercel/blob": "^2.9.0",
     "canvas-confetti": "^1.9.4",
+    "drizzle-orm": "^0.45.4",
     "next": "16.5.1",
+    "postgres": "^4.3.0",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "stripe": "^23.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^22",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
     "typescript": "~6.0.3"

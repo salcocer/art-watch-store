@@ -8,7 +8,8 @@ import { Media } from "@/components/media";
 import { ProductGrid } from "@/components/product-card";
 import { localePath } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
-import { collectionProducts, findCollection, isSoldOut, PRODUCTS, THEMES, type Product } from "@/lib/catalog";
+import { isSoldOut, type Product } from "@/lib/catalog";
+import { getCatalog } from "@/lib/catalog-server";
 import { mosaicTiles } from "@/lib/mosaic";
 
 const PER_PAGE = 20;
@@ -16,8 +17,8 @@ type Params = Record<string, string | undefined>;
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Params> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { lang } = await getDict();
-  const c = findCollection((await params).slug);
+  const [{ lang }, catalog] = await Promise.all([getDict(), getCatalog()]);
+  const c = catalog.collection((await params).slug);
   return c ? { title: c.title[lang], description: c.description[lang] } : {};
 }
 
@@ -28,14 +29,14 @@ const PRICE: Record<string, (p: Product) => boolean> = {
 };
 
 export default async function CollectionPage({ params, searchParams }: Props) {
-  const { lang, t } = await getDict();
-  const collection = findCollection((await params).slug);
+  const [{ lang, t }, catalog] = await Promise.all([getDict(), getCatalog()]);
+  const collection = catalog.collection((await params).slug);
   if (!collection) notFound();
   const q = await searchParams;
   const f = t.ui.filters;
   const list = (key: string) => q[key]?.split(",").filter(Boolean) ?? [];
 
-  const base = collectionProducts(collection);
+  const base = catalog.productsIn(collection);
   const watches = base.some((p) => p.kind === "watch");
   let products = base.filter((p) => {
     const themes = list("theme");
@@ -50,7 +51,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
     );
   });
 
-  const order = (p: Product) => PRODUCTS.indexOf(p);
+  const order = (p: Product) => catalog.products.indexOf(p);
   switch (q.sort) {
     case "priceAsc":
       products = [...products].sort((a, b) => a.price - b.price);
@@ -71,9 +72,9 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   const shown = products.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const groups: FilterGroup[] = [];
-  const presentThemes = THEMES.filter((th) => base.some((p) => p.theme === th));
+  const presentThemes = catalog.themes.filter((th) => base.some((p) => p.theme === th));
   if (watches && presentThemes.length > 1) {
-    groups.push({ key: "theme", label: f.theme, options: presentThemes.map((th) => ({ value: th, label: findCollection(th)!.title[lang] })) });
+    groups.push({ key: "theme", label: f.theme, options: presentThemes.map((th) => ({ value: th, label: catalog.collection(th)!.title[lang] })) });
   }
   if (watches && !["unique-pieces", "limited-edition"].includes(collection.slug)) {
     groups.push({ key: "type", label: f.type, options: [{ value: "unique", label: t.ui.tags.unique }, { value: "limited", label: t.ui.tags.limited }] });
@@ -127,7 +128,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
       </div>
 
       <div className="section-gap">
-        <Mosaic tiles={mosaicTiles(t, lang)} />
+        <Mosaic tiles={mosaicTiles(catalog, t, lang)} />
       </div>
     </>
   );

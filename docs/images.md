@@ -27,7 +27,7 @@ Until a slot has a real photo, the site draws a placeholder watch in its place. 
 
 ## Product photos
 
-Put them in `public/images/products/<slug>/` and list them in the product's `photos` array in `src/lib/catalog.ts`, for example `photos: ["/images/products/raijin/1.jpg", "/images/products/raijin/2.jpg"]`.
+Upload them in Admin → Productos → the product → Fotos (they're resized to 2000 × 2000), or generate one from a dial artwork with **Generar foto con un reloj base**.
 
 - **Photo 1** is the main shot: the watch upright on a light grey (#F9F9F9) background. It's the card image and the first gallery image.
 - **Photo 2** is a lifestyle shot. Cards fade to it on hover, and it's used beside the product story.
@@ -35,4 +35,4 @@ Put them in `public/images/products/<slug>/` and list them in the product's `pho
 
 ## Collection and page photos
 
-Collections take a `banner` path in `catalog.ts`, used for the collection header, the home carousel, the mega menu and the mosaic. Each spot crops it to its own shape, so keep the subject in the middle and use at least 2400 × 1000. Other slots (hero slides, banners, page headers) are set where the page uses them; search for `<Media` in `src/app` to find them.
+Collections take a banner image (Admin → Colecciones), used for the collection header, the home carousel, the mega menu and the mosaic. Each spot crops it to its own shape, so keep the subject in the middle and use at least 2400 × 1000. Other slots (hero slides, banners, page headers) are set where the page uses them; search for `<Media` in `src/app` to find them.

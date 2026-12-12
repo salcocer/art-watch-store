@@ -5,17 +5,17 @@ import { Icon, type IconName } from "@/components/icons";
 import { Media } from "@/components/media";
 import { localePath } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
-import { STORE } from "@/lib/catalog";
+import { getStoreSettings } from "@/lib/catalog-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDict();
   return { title: t.contact.metaTitle, description: t.contact.intro };
 }
 
-const phone = `+${STORE.whatsapp.slice(0, 2)} ${STORE.whatsapp.slice(2).replace(/(\d{3})(?=\d)/g, "$1 ")}`;
 
 export default async function ContactPage() {
-  const { lang, t } = await getDict();
+  const [{ lang, t }, STORE] = await Promise.all([getDict(), getStoreSettings()]);
+  const phone = `+${STORE.whatsapp.slice(0, 2)} ${STORE.whatsapp.slice(2).replace(/(\d{3})(?=\d)/g, "$1 ")}`;
   const c = t.contact;
   const quick = [t.faq.groups[1]!.items[0]!, t.faq.groups[0]!.items[1]!, t.faq.groups[2]!.items[0]!, t.faq.groups[0]!.items[3]!, t.faq.groups[3]!.items[0]!, t.faq.groups[3]!.items[2]!];
 

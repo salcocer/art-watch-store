@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BlogSidebar, formatDate } from "@/components/blog-sidebar";
 import { Media } from "@/components/media";
-import { POSTS, type Post } from "@/content/blog";
+import type { Post } from "@/content/blog";
+import { getPosts } from "@/lib/content-server";
 import { fmt, localePath, type Locale } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
 import type { Dict } from "@/i18n/es";
@@ -18,7 +19,8 @@ export default async function BlogPage({ searchParams }: Props) {
   const { lang, t } = await getDict();
   const { q, c } = await searchParams;
   const term = q?.trim().toLowerCase();
-  const posts = POSTS.filter(
+  const all = await getPosts();
+  const posts = all.filter(
     (p) =>
       (!c || p.category[lang] === c) &&
       (!term || `${p.title[lang]} ${p.excerpt[lang]} ${p.body[lang]}`.toLowerCase().includes(term)),
@@ -65,7 +67,7 @@ export default async function BlogPage({ searchParams }: Props) {
           </Link>
         </div>
       </div>
-      <BlogSidebar t={t} lang={lang} q={q} />
+      <BlogSidebar t={t} lang={lang} q={q} posts={all} />
     </div>
   );
 }

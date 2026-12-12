@@ -1,0 +1,1 @@
+ALTER TABLE "commissions" ADD COLUMN "token_enc" text;

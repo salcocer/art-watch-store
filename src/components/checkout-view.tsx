@@ -5,9 +5,10 @@ import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { localePath, type Locale } from "@/i18n/config";
-import { useStore } from "@/lib/cart";
-import { PRODUCTS } from "@/lib/catalog";
+import { cartToken, useStore } from "@/lib/cart";
 import type { CartLine, CheckoutResponse } from "@/lib/schemas";
+import { useCatalog } from "./catalog-provider";
+import { track } from "@/lib/track";
 import { useI18n } from "./i18n-provider";
 import { ProductThumb } from "./product-thumb";
 
@@ -42,7 +43,7 @@ async function createSession(lines: CartLine[], lang: Locale, fallback: string) 
   const res = await fetch("/api/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ items: lines, lang }),
+    body: JSON.stringify({ items: lines, lang, cartToken: cartToken() }),
   });
   const body = (await res.json().catch(() => ({}))) as Partial<CheckoutResponse> & { error?: string };
   if (!res.ok || !body.clientSecret) throw new Error(body.error ?? fallback);
@@ -52,7 +53,10 @@ async function createSession(lines: CartLine[], lang: Locale, fallback: string) 
 /** Checkout page: Stripe's payment form beside the order summary. */
 export function CheckoutView() {
   const { lang, ui } = useI18n();
-  const { lines, ready } = useStore();
+  const catalog = useCatalog();
+  // Lines for products no longer in the catalog are left out.
+  const lines = useStore().lines.filter((l) => catalog.find(l.slug));
+  const { ready } = useStore();
   // A session is made for one exact cart; editing the cart makes a new one.
   const cartKey = JSON.stringify(lines);
   const [session, setSession] = useState<{ cartKey: string; secret?: string; error?: string }>();
@@ -61,7 +65,11 @@ export function CheckoutView() {
     if (!PUBLISHABLE_KEY || !ready || lines.length === 0) return;
     let current = true;
     createSession(lines, lang, ui.cart.failed).then(
-      (secret) => current && setSession({ cartKey, secret }),
+      (secret) => {
+        if (!current) return;
+        setSession({ cartKey, secret });
+        track("checkout_start");
+      },
       (e: Error) => current && setSession({ cartKey, error: e.message }),
     );
     return () => {
@@ -141,11 +149,12 @@ function PaymentForm() {
 // Stripe worked out for the address entered, in the shopper's currency.
 function OrderSummary() {
   const { ui } = useI18n();
+  const catalog = useCatalog();
   const result = useCheckoutForm();
   if (result.type !== "success") return <aside className="checkout-summary" aria-busy="true" />;
   const { lineItems, total } = result.checkout;
   // Line items carry the catalog name, which is unique, so it finds the product and its photo.
-  const items = lineItems.map((item) => ({ item, product: PRODUCTS.find((p) => p.name === item.name) }));
+  const items = lineItems.map((item) => ({ item, product: catalog.products.find((p) => p.name === item.name) }));
   const hero = (items.find((i) => i.product?.kind === "watch") ?? items[0])?.product;
 
   return (

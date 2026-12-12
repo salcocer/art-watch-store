@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Loaded by Node at runtime: the embedded dev database ships its own WebAssembly files.
+  serverExternalPackages: ["@electric-sql/pglite"],
+  // Files read at runtime: base watch photos for mockups, and database migrations.
+  outputFileTracingIncludes: {
+    "/api/admin/mockup": ["./assets/mockups/**"],
+    "/**": ["./drizzle/**"],
+  },
   experimental: {
     agentUpgrade: "security",
   },

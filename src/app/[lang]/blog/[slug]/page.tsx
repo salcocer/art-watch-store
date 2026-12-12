@@ -4,29 +4,25 @@ import { notFound } from "next/navigation";
 import { BlogSidebar, formatDate } from "@/components/blog-sidebar";
 import { Icon } from "@/components/icons";
 import { Media } from "@/components/media";
-import { findPost, POSTS } from "@/content/blog";
+import { findPost, getPosts } from "@/lib/content-server";
 import { fmt, localePath } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
-import { findCollection } from "@/lib/catalog";
+import { getCatalog } from "@/lib/catalog-server";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return POSTS.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await getDict();
-  const post = findPost((await params).slug);
+  const post = await findPost((await params).slug);
   return post ? { title: post.title[lang], description: post.excerpt[lang] } : {};
 }
 
 export default async function PostPage({ params }: Props) {
-  const { lang, t } = await getDict();
-  const post = findPost((await params).slug);
+  const [{ lang, t }, catalog] = await Promise.all([getDict(), getCatalog()]);
+  const post = await findPost((await params).slug);
   if (!post) notFound();
   const b = t.blog;
-  const promo = findCollection("limited-edition")!;
+  const promo = catalog.collection("limited-edition") ?? catalog.collections[0]!;
   const url = `${process.env.NEXT_PUBLIC_SITE_URL || ""}${localePath(lang, `/blog/${post.slug}`)}`;
 
   return (
@@ -98,7 +94,7 @@ export default async function PostPage({ params }: Props) {
           </article>
         </div>
       </div>
-      <BlogSidebar t={t} lang={lang} />
+      <BlogSidebar t={t} lang={lang} posts={await getPosts()} />
     </div>
   );
 }

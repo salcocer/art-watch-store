@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { Media } from "@/components/media";
 import { getDict } from "@/i18n/get";
 import type { Art } from "@/lib/catalog";
+import { getCatalog } from "@/lib/catalog-server";
 import { mosaicTiles } from "@/lib/mosaic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,7 +60,7 @@ export default async function AboutPage() {
         <div className="page-pad">
           <PageIntro title={a.discoverTitle} sub={a.discoverSub} intro={a.discoverText} />
         </div>
-        <Mosaic tiles={mosaicTiles(t, lang)} />
+        <Mosaic tiles={mosaicTiles(await getCatalog(), t, lang)} />
       </section>
     </>
   );

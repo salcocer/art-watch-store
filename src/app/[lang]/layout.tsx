@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import { CartDrawer } from "@/components/cart-drawer";
+import { CatalogProvider } from "@/components/catalog-provider";
+import { TrackVisit } from "@/components/clear-cart";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { I18nProvider } from "@/components/i18n-provider";
 import { SearchModal } from "@/components/search-modal";
 import { LOCALES } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
+import { getCatalog, getStoreSettings } from "@/lib/catalog-server";
 import { buildNav } from "@/lib/nav";
 import "../globals.css";
 
@@ -16,6 +19,10 @@ const montserrat = Montserrat({
   style: ["normal", "italic"],
   variable: "--font-montserrat",
 });
+
+// Pages read the catalog from the database (cached until the admin panel saves a
+// change), so they render per request rather than at build time.
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -33,16 +40,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { lang, t } = await getDict();
+  const [{ lang, t }, catalog, store] = await Promise.all([getDict(), getCatalog(), getStoreSettings()]);
   return (
     <html lang={lang} className={montserrat.variable}>
       <body>
         <I18nProvider lang={lang} ui={t.ui}>
-          <Header nav={buildNav(t, lang)} />
-          <main id="main">{children}</main>
-          <Footer t={t} lang={lang} />
-          <CartDrawer />
-          <SearchModal />
+          <CatalogProvider data={catalog.data} settings={store}>
+            <Header nav={buildNav(catalog, t, lang)} />
+            <main id="main">{children}</main>
+            <Footer t={t} lang={lang} store={store} />
+            <CartDrawer />
+            <SearchModal />
+            <TrackVisit />
+          </CatalogProvider>
         </I18nProvider>
       </body>
     </html>

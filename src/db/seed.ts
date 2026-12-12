@@ -1,0 +1,88 @@
+import { count } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import { POSTS } from "@/content/blog";
+import { POLICIES } from "@/content/policies";
+import type { DB } from "./index";
+import { collections, pages, posts, products } from "./schema";
+import { SEED_COLLECTIONS, SEED_PRODUCTS } from "./seed-data/catalog";
+
+// Fills empty tables with the store's starting content. Tables that already
+// have rows are left alone, so edits made in the admin panel are never undone.
+
+const cents = (euros: number) => Math.round(euros * 100);
+
+export async function seed(db: DB) {
+  const isEmpty = async (table: PgTable) => ((await db.select({ n: count() }).from(table))[0]?.n ?? 0) === 0;
+
+  if (await isEmpty(products)) {
+    await db
+      .insert(products)
+      .values(
+        SEED_PRODUCTS.map((p, i) => ({
+          slug: p.slug,
+          name: p.name,
+          kind: p.kind,
+          theme: p.theme ?? null,
+          tag: p.tag ?? null,
+          badges: p.badges ?? [],
+          forHer: p.forHer ?? false,
+          priceCents: cents(p.price),
+          compareAtCents: p.compareAt ? cents(p.compareAt) : null,
+          stock: p.stock ?? null,
+          edition: p.edition ?? null,
+          tagline: p.tagline,
+          description: p.description,
+          photos: (p.photos ?? []).map((url) => ({ url })),
+          art: p.art,
+          baseModel: p.description.es.includes("correa de piel") ? "leather" : p.description.es.includes("brazalete de acero") ? "steel" : null,
+          sort: i,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  if (await isEmpty(collections)) {
+    await db
+      .insert(collections)
+      .values(
+        SEED_COLLECTIONS.map((c, i) => ({
+          slug: c.slug,
+          title: c.title,
+          description: c.description,
+          rule: c.rule,
+          art: c.art,
+          banner: c.banner ?? null,
+          sort: i,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  if (await isEmpty(posts)) {
+    await db
+      .insert(posts)
+      .values(
+        POSTS.map((p) => ({
+          slug: p.slug,
+          title: p.title,
+          excerpt: p.excerpt,
+          category: p.category,
+          body: p.body,
+          author: p.author,
+          tags: p.tags,
+          minutes: p.minutes,
+          cover: p.cover ?? null,
+          art: p.art,
+          publishedAt: p.date,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  if (await isEmpty(pages)) {
+    await db
+      .insert(pages)
+      .values(POLICIES.map((p) => ({ slug: p.slug, title: p.title, sub: p.sub, sections: p.sections })))
+      .onConflictDoNothing();
+  }
+}

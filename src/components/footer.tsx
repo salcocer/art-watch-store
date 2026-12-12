@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { localePath, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/es";
-import { STORE } from "@/lib/catalog";
+import type { StoreSettings } from "@/lib/store";
 import { NewsletterForm } from "./forms";
 import { Icon, PaymentIcons } from "./icons";
 
-export function Footer({ t, lang }: { t: Dict; lang: Locale }) {
+export function Footer({ t, lang, store: STORE }: { t: Dict; lang: Locale; store: StoreSettings }) {
   const f = t.footer;
   const p = (path: string) => localePath(lang, path);
   return (

@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { findProduct } from "./catalog";
+import type { Catalog } from "./catalog";
 import type { CartLine } from "./schemas";
+import { track } from "./track";
 
 // The cart lives in the browser (saved to localStorage), together with the
 // cart drawer's and search window's open state, and recently viewed products.
@@ -18,6 +19,7 @@ interface State {
 
 const CART_KEY = "nanudi-cart";
 const RECENT_KEY = "nanudi-recent";
+const TOKEN_KEY = "nanudi-cart-token";
 const EMPTY: State = { lines: [], recent: [], cartOpen: false, searchOpen: false, ready: false };
 let state: State = EMPTY;
 let loaded = false;
@@ -42,8 +44,9 @@ function write(key: string, value: unknown) {
 function load() {
   if (loaded) return;
   loaded = true;
-  const lines = read<CartLine[]>(CART_KEY, []).filter((l) => findProduct(l.slug));
-  const recent = read<string[]>(RECENT_KEY, []).filter((s) => findProduct(s));
+  // Lines for products that were removed are skipped when shown (cartItems).
+  const lines = read<CartLine[]>(CART_KEY, []);
+  const recent = read<string[]>(RECENT_KEY, []);
   state = { ...state, lines, recent, ready: true };
 }
 
@@ -70,6 +73,7 @@ export function useStore() {
 export const store = {
   add(slug: string, qty = 1, open = true) {
     load();
+    track("add_to_cart", slug);
     const lines = [...state.lines];
     const i = lines.findIndex((l) => l.slug === slug);
     if (i >= 0) lines[i] = { slug, qty: Math.min(10, lines[i]!.qty + qty) };
@@ -80,7 +84,13 @@ export const store = {
     const lines = state.lines.map((l) => (l.slug === slug ? { ...l, qty: Math.min(10, qty) } : l)).filter((l) => l.qty > 0);
     set({ lines });
   },
-  clear: () => set({ lines: [] }),
+  clear() {
+    set({ lines: [] });
+    // A paid cart is done: the next one gets a new id.
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  },
   openCart: () => set({ cartOpen: true, searchOpen: false }),
   closeCart: () => set({ cartOpen: false }),
   openSearch: () => set({ searchOpen: true, cartOpen: false }),
@@ -92,10 +102,25 @@ export const store = {
   clearRecent: () => set({ recent: [] }),
 };
 
+/** This browser's cart id, sent with checkout so a new checkout replaces the cart's last one. */
+export function cartToken(): string {
+  let token: string | null = null;
+  try {
+    token = localStorage.getItem(TOKEN_KEY);
+  } catch {}
+  if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+    token = crypto.randomUUID().replace(/-/g, "");
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch {}
+  }
+  return token;
+}
+
 /** Cart lines joined with their products, for display. */
-export function cartItems(lines: CartLine[]) {
+export function cartItems(lines: CartLine[], catalog: Catalog) {
   return lines.flatMap((line) => {
-    const product = findProduct(line.slug);
+    const product = catalog.find(line.slug);
     return product ? [{ ...line, product, total: product.price * line.qty }] : [];
   });
 }

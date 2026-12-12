@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmt, localePath, type Locale } from "@/i18n/config";
 import { store, useStore } from "@/lib/cart";
-import { COLLECTIONS, findProduct, money, PRODUCTS, type Product } from "@/lib/catalog";
+import { money, type Product } from "@/lib/catalog";
 import { searchProducts } from "@/lib/search";
+import { useCatalog } from "./catalog-provider";
 import { Icon } from "./icons";
 import { useI18n } from "./i18n-provider";
 import { ProductThumb } from "./product-thumb";
 
 export function SearchModal() {
   const { lang, ui } = useI18n();
+  const catalog = useCatalog();
   const { searchOpen, recent } = useStore();
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -33,12 +35,12 @@ export function SearchModal() {
   if (!searchOpen) return null;
 
   const term = q.trim();
-  const results = term ? searchProducts(term, lang).slice(0, 8) : [];
+  const results = term ? searchProducts(catalog, term, lang).slice(0, 8) : [];
   const suggestions = term
-    ? COLLECTIONS.filter((c) => c.title[lang].toLowerCase().includes(term.toLowerCase()) || c.slug.includes(term.toLowerCase())).slice(0, 6)
+    ? catalog.collections.filter((c) => c.title[lang].toLowerCase().includes(term.toLowerCase()) || c.slug.includes(term.toLowerCase())).slice(0, 6)
     : [];
-  const recentProducts = recent.map(findProduct).filter((p): p is Product => Boolean(p)).slice(0, 4);
-  const popular = PRODUCTS.filter((p) => p.kind === "watch").slice(0, 4);
+  const recentProducts = recent.map(catalog.find).filter((p): p is Product => Boolean(p)).slice(0, 4);
+  const popular = catalog.products.filter((p) => p.kind === "watch").slice(0, 4);
   const go = (href: string) => {
     store.closeSearch();
     router.push(href);

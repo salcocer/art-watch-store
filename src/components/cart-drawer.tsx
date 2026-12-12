@@ -6,13 +6,14 @@ import { localePath } from "@/i18n/config";
 import { cartItems, store, useStore } from "@/lib/cart";
 import { money } from "@/lib/catalog";
 import { Icon } from "./icons";
+import { useCatalog } from "./catalog-provider";
 import { useI18n } from "./i18n-provider";
 import { ProductThumb } from "./product-thumb";
 
 export function CartDrawer() {
   const { lang, ui } = useI18n();
   const { lines, cartOpen } = useStore();
-  const items = cartItems(lines);
+  const items = cartItems(lines, useCatalog());
   const subtotal = items.reduce((sum, i) => sum + i.total, 0);
 
   useEffect(() => {

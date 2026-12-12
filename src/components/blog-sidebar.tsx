@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { POSTS } from "@/content/blog";
+import type { Post } from "@/content/blog";
 import { localePath, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/es";
 import { Media } from "./media";
 
 /** Search, categories and popular posts, beside every blog page. */
-export function BlogSidebar({ t, lang, q }: { t: Dict; lang: Locale; q?: string }) {
+export function BlogSidebar({ t, lang, q, posts: POSTS }: { t: Dict; lang: Locale; q?: string; posts: Post[] }) {
   const b = t.blog;
   const categories = [...new Set(POSTS.map((p) => p.category[lang]))].map((name) => ({
     name,

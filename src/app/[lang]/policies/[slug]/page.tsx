@@ -1,23 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { findPolicy, POLICIES } from "@/content/policies";
+import { findPolicy } from "@/lib/content-server";
 import { getDict } from "@/i18n/get";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return POLICIES.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await getDict();
-  const policy = findPolicy((await params).slug);
+  const policy = await findPolicy((await params).slug);
   return policy ? { title: policy.title[lang] } : {};
 }
 
 export default async function PolicyPage({ params }: Props) {
   const { lang } = await getDict();
-  const policy = findPolicy((await params).slug);
+  const policy = await findPolicy((await params).slug);
   if (!policy) notFound();
   return (
     <article className="policy">

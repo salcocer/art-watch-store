@@ -4088,3 +4088,8 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+.form-success {
+  color: #1e7e45;
+  font-weight: 600;
+}

@@ -14,7 +14,7 @@ The site runs before any keys are set up: the cart works, checkout says it opens
 | Languages | `[lang]` route + `src/proxy.ts` | `src/i18n` | Spanish at `/`, English at `/en`; all text lives in `es.ts` and `en.ts` |
 | Payments | Stripe Checkout and webhooks | `src/lib/stripe.ts` | Stripe's hosted payment page in the shopper's language, and a webhook that confirms paid orders |
 | Forms | Resend (optional) | `src/lib/mail.ts` | Contact, bespoke and newsletter forms email you |
-| Catalog | TypeScript | `src/lib/catalog.ts` | Store details, collections, products and prices |
+| Database | Postgres + Drizzle | `src/db/` | Products, collections, orders, stock, commissions, content; edited in `/admin` |
 | Cart | `useSyncExternalStore` + `localStorage` | `src/lib/cart.ts` | Lives in the browser, survives reloads; also remembers recently viewed products |
 | Hosting | Vercel | | Runs the site and its API routes |
 | Tooling | ESLint, TypeScript 6, GitHub Actions, Node 22 | `.github/workflows/ci.yml` | Type-check, lint and build on every pull request and push to `main` |
@@ -38,18 +38,22 @@ Every page also exists in English under `/en`, for example `/en/products/raijin`
 ## How checkout works
 
 1. Customers add watches (and straps from "Complete your set") to the cart.
-2. **Check out** opens `/checkout`, which sends only product slugs and quantities to `/api/checkout`. The server looks up every price in `catalog.ts` and refuses sold-out or over-stock lines, so nobody can change a price from the browser.
+2. **Check out** opens `/checkout`, which sends only product slugs and quantities to `/api/checkout`. The server looks up every price and stock level in the database and refuses sold-out or over-stock lines, so nobody can change a price from the browser.
 3. The server creates a Checkout Session in the shopper's language, in euros, with free tracked shipping to Spain and the EU and an optional gift note. Stripe Tax works out the VAT inside each price for the buyer's country (see [VAT](#vat)), and shoppers outside the euro zone (Poland, Sweden...) can see prices in their own currency.
 4. `/checkout` shows Stripe's payment form (loaded from js.stripe.com, in the store's colors) beside an order summary with the shipping and VAT Stripe calculated. Card details go straight to Stripe and never touch this site.
 5. After paying, Stripe sends the customer to `/thanks`, which empties the cart. The **webhook** is what confirms payment: it checks Stripe's signature, then logs the order.
 
-Orders live in the Stripe dashboard under **Payments**. To keep your own order list or send confirmation emails, add it to `fulfill()` in `src/app/api/stripe/webhook/route.ts`.
+Paid orders are saved by the webhook and managed in the **admin panel** at `/admin` (see [docs/admin.md](docs/admin.md)): production, shipping, stock, commissions, refunds and more. Payments themselves stay in the Stripe Dashboard.
+
+## Admin panel
+
+The back office is at `/admin`: orders and production, stock, products and photos, bespoke commissions, messages, marketing, content, finance and analytics, with two-factor login and roles. Setup and deployment: [docs/admin.md](docs/admin.md). The catalog, blog and policy pages live in the database and are edited there.
 
 ## VAT
 
 For every Stripe setting and test vs. live mode, see [docs/stripe.md](docs/stripe.md). What's left to set up is in [STRIPE_INTEGRATION_TODO.md](STRIPE_INTEGRATION_TODO.md).
 
-Prices in `catalog.ts` include VAT. Checkout turns on Stripe Tax with every price marked VAT-inclusive, so the shopper always pays the listed price and Stripe records how much of it is VAT. Watches use Stripe's *Watches* tax code, straps and storage cases *General – Tangible Goods*, and shipping *Shipping* (`TAX_CODE` in `src/lib/stripe.ts`).
+Product prices include VAT. Checkout turns on Stripe Tax with every price marked VAT-inclusive, so the shopper always pays the listed price and Stripe records how much of it is VAT. Watches use Stripe's *Watches* tax code, straps and storage cases *General – Tangible Goods*, and shipping *Shipping* (`TAX_CODE` in `src/lib/stripe.ts`).
 
 **Stripe only collects VAT where you've added a tax registration.** With none, every order shows €0 VAT and no error. In the Stripe dashboard, under **Tax → Registrations**, add Spain, and add the EU One Stop Shop (OSS) if you've registered for it. Ask your tax advisor which one applies: under €10,000 a year of sales to consumers in other EU countries you charge Spanish VAT everywhere; above it, you charge each buyer's country's VAT, usually declared through OSS. Do this separately in test mode and in live mode.
 
@@ -68,7 +72,7 @@ npm run typecheck
 For payments, copy `.env.example` to `.env.local` and add your Stripe **test** keys. Then forward Stripe's webhook with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
 ```sh
-stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:3000/api/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created --forward-to localhost:3000/api/stripe/webhook
 ```
 
 If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` so it listens to this one. It prints a `whsec_...` secret: put it in `STRIPE_WEBHOOK_SECRET`. Pay with Stripe's test card `4242 4242 4242 4242`.
@@ -81,6 +85,10 @@ If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` s
 | `STRIPE_SECRET_KEY` | API routes only | `sk_test_...` until launch |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Checkout page | `pk_test_...` until launch. Public by design |
 | `STRIPE_WEBHOOK_SECRET` | Webhook route | `whsec_...`: from `stripe listen` locally, from the dashboard endpoint in production |
+| `DATABASE_URL` | Everything | Postgres in production; empty locally (embedded database in `.data/`) |
+| `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN` | Admin panel | Encrypts two-factor secrets; creates the first owner account |
+| `BLOB_READ_WRITE_TOKEN` | Admin panel | Vercel Blob, for uploaded photos in production |
+| `CRON_SECRET` | Daily job | Protects `/api/cron/daily` |
 | `RESEND_API_KEY` | Form routes | Optional. Turns on the contact, bespoke and newsletter forms |
 | `CONTACT_TO` | Form routes | The inbox that receives form messages |
 | `CONTACT_FROM` | Form routes | Sender address on a domain verified in Resend |
@@ -89,16 +97,19 @@ Git ignores every `.env*` file except `.env.example`. `src/lib/stripe.ts` and `s
 
 ## Edit the store
 
-- **Products, collections and prices**: `src/lib/catalog.ts`. Each product has a theme collection (`shonen`, `shojo`, `mecha`, `kawaii`, `minimal`), an optional tag (`unique` or `limited`), badges (`new`, `soldOut`), `stock`, an optional `compareAt` sale price (which also puts it in Gift Season), and Spanish and English text.
-- **Text**: `src/i18n/es.ts` and `src/i18n/en.ts`, one key per piece of text, same keys in both.
-- **Blog posts**: `src/content/blog.ts`. **Policies**: `src/content/policies.ts`.
-- **Colors and fonts**: the top of `src/app/globals.css`.
-- **Photos**: see [docs/images.md](docs/images.md) for every image slot and its size. Until you add photos, the site draws placeholder watches in each slot.
+Day-to-day content is edited in the admin panel (`/admin`), not in code:
+
+- **Products, collections, prices, stock and photos**: Productos, Colecciones, Stock.
+- **Homepage slides, featured watch, sales and discount codes**: Marketing.
+- **Blog posts, policy pages and any text on the site**: Contenido.
+- **Store details** (email, WhatsApp, social links, build time, shipping price, return days): Ajustes → Tienda.
+
+In code: colors and fonts at the top of `src/app/globals.css`; image sizes in [docs/images.md](docs/images.md). The starting catalog, blog and policies (`src/db/seed-data/`, `src/content/`) are only copied into an empty database.
 
 ## Before you launch: replace the placeholders
 
-- Every product, price and stock number in `catalog.ts`.
-- The WhatsApp number, Instagram, TikTok and YouTube links in `STORE`.
+- Every product, price and stock number (Admin → Productos).
+- The WhatsApp number, Instagram, TikTok and YouTube links (Admin → Ajustes → Tienda).
 - Real photos for products, collections, hero slides and page headers.
 - The promises: build time (5 to 7 days), 24-hour testing, 2-year warranty, free first battery, free EU shipping, 14-day returns, 10% newsletter discount, support hours. Keep only what you actually offer, and create the 10% code in Stripe if you keep that offer.
 - Your VAT registrations in Stripe, in live mode (see [VAT](#vat)).

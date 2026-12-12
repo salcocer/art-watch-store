@@ -11,27 +11,25 @@ import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { fmt, localePath } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
-import { addOnsFor, findProduct, isSoldOut, PRODUCTS, relatedTo, STORE, type Art } from "@/lib/catalog";
+import { isSoldOut, type Art } from "@/lib/catalog";
+import { getCatalog, getStoreSettings } from "@/lib/catalog-server";
+import { buildDaysText } from "@/lib/store";
 import { mosaicTiles } from "@/lib/mosaic";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { lang } = await getDict();
-  const product = findProduct((await params).slug);
+  const [{ lang }, catalog] = await Promise.all([getDict(), getCatalog()]);
+  const product = catalog.find((await params).slug);
   return product ? { title: product.name, description: product.description[lang] } : {};
 }
 
 export default async function ProductPage({ params }: Props) {
-  const { lang, t } = await getDict();
-  const product = findProduct((await params).slug);
+  const [{ lang, t }, catalog, store] = await Promise.all([getDict(), getCatalog(), getStoreSettings()]);
+  const product = catalog.find((await params).slug);
   if (!product) notFound();
   const pt = t.product;
-  const days = STORE.buildDays[lang];
+  const days = buildDaysText(store, lang);
   const stockLine = isSoldOut(product)
     ? pt.soldOut
     : product.stock !== undefined
@@ -52,7 +50,7 @@ export default async function ProductPage({ params }: Props) {
       <section className="pdp">
         <ProductGallery product={product} />
         <div className="pdp-info">
-          <BuyBox product={product} addOns={addOnsFor(product)} stockLine={stockLine} taxNote={pt.taxNote} />
+          <BuyBox product={product} addOns={catalog.addOnsFor(product)} stockLine={stockLine} taxNote={pt.taxNote} />
 
           <Link href={localePath(lang, "/pages/contact")} className="help-card">
             <Icon name="question" size={22} />
@@ -158,13 +156,13 @@ export default async function ProductPage({ params }: Props) {
           <SectionHead title={pt.related.title} sub={pt.related.sub} />
         </div>
         <Carousel per={4} label={pt.related.title} className="page-pad-left">
-          {relatedTo(product).map((p) => (
+          {catalog.relatedTo(product).map((p) => (
             <ProductCard key={p.slug} product={p} sizes="(max-width: 760px) 70vw, 25vw" />
           ))}
         </Carousel>
       </section>
 
-      <Mosaic tiles={mosaicTiles(t, lang)} />
+      <Mosaic tiles={mosaicTiles(catalog, t, lang)} />
     </>
   );
 }

@@ -5,6 +5,21 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // The admin panel isn't translated. Without a session cookie, go to login
+  // (every page still checks the session itself; this only saves a round trip).
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const open = ["/admin/login", "/admin/setup", "/admin/invite"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    if (!open && !request.cookies.has("nanudi_admin")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/login";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    const res = NextResponse.next();
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+
   if (pathname === "/es" || pathname.startsWith("/es/")) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.slice(3) || "/";

@@ -28,7 +28,7 @@ Checkout settings are in `src/lib/stripe.ts` and `src/lib/shipping.ts`; the paym
 | --- | --- | --- |
 | Checkout | Stripe's embedded form on `/checkout` (`ui_mode: "form"`), beside our order summary, in the shopper's language | `createCheckoutSession()`, `checkout-view.tsx` |
 | After paying | Stripe sends the shopper to `/thanks` (`return_url`) | `createCheckoutSession()` |
-| Prices | Read from `catalog.ts` on the server, VAT included (`tax_behavior: "inclusive"`) | `priceCart()` |
+| Prices | Read from the database on the server, VAT included (`tax_behavior: "inclusive"`) | `lineItems()` |
 | VAT | Stripe Tax on (`automatic_tax`) | `createCheckoutSession()` |
 | Tax codes | Watches `txcd_30060016`; straps and storage `txcd_99999999` (General – Tangible Goods); shipping `txcd_92010001` | `TAX_CODE`, `shipping.ts` |
 | Local currencies | Adaptive Pricing on: shoppers in Poland, Sweden, etc. see their own currency; you're paid in euros | `createCheckoutSession()` |
@@ -37,7 +37,7 @@ Checkout settings are in `src/lib/stripe.ts` and `src/lib/shipping.ts`; the paym
 | Dashboard label | `integration_identifier: "custom_embedded_web_0001"` (from Checkout Studio), to compare this form's conversion | `createCheckoutSession()` |
 | Look | Teal buttons, dark text, Montserrat, 5px corners | `FORM_OPTIONS` in `checkout-view.tsx` |
 | Payment methods | Not set in code: Stripe shows what's turned on in the Dashboard | Dashboard |
-| Order handling | Webhook verifies Stripe's signature, re-reads the session and logs the order | `src/app/api/stripe/webhook/route.ts` |
+| Order handling | Webhook verifies Stripe's signature, handles each event once, re-reads the session and saves the order; limited pieces are held during checkout and released when it expires | `src/app/api/stripe/webhook/route.ts`, `src/lib/orders.ts` |
 
 ### In the Stripe Dashboard (test mode only, so far)
 
@@ -63,7 +63,7 @@ The "small seller" scheme fits while your sales to consumers in other EU countri
 
    ```sh
    stripe listen --api-key sk_test_... \
-     --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed \
+     --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created \
      --forward-to localhost:3000/api/stripe/webhook
    ```
 
@@ -79,7 +79,7 @@ The "small seller" scheme fits while your sales to consumers in other EU countri
 
    Klarna, PayPal and Bizum (under **More** if it isn't listed) open a Stripe test page where you choose to approve or fail the payment. Apple Pay and Google Pay don't appear on `localhost`.
 
-4. Check the result: the `stripe listen` terminal shows the event, the `npm run dev` terminal logs `order paid` with the items, VAT and shipping address, and the payment appears in the Dashboard under **Payments**.
+4. Check the result: the `stripe listen` terminal shows the event, the order appears in the admin panel at `/admin/orders` with its items, VAT and shipping address, and the payment appears in the Stripe Dashboard under **Payments**.
 
 Test payments never cost anything, so test freely. Sandbox data doesn't count towards tax thresholds.
 
@@ -91,7 +91,7 @@ Do these in order. Steps 2 to 6 happen in the Dashboard in **live mode**: they d
 2. **Tax.** Under Tax → Settings, set the head office address (your full business address). Under Tax → Registrations, add Spain with the scheme your advisor confirms, plus OSS if it applies. Without a registration, every order collects €0 VAT and nothing warns you.
 3. **Payment methods.** Under Settings → Payment methods, turn on Klarna, PayPal and Bizum. PayPal asks you to link a PayPal business account; Bizum may need a request and approval.
 4. **Wallet domain.** Under Settings → Payment method domains, add `nanudi.com` (and `www.nanudi.com` if you use it). Without it, Apple Pay and Google Pay don't show in the form on your site.
-5. **Webhook endpoint.** Under Developers → Webhooks, add `https://<your-domain>/api/stripe/webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`. Copy its signing secret (`whsec_...`).
+5. **Webhook endpoint.** Under Developers → Webhooks, add `https://<your-domain>/api/stripe/webhook` with the six events listed in [docs/admin.md](admin.md#stripe-events). Copy its signing secret (`whsec_...`).
 6. **A restricted key.** Under Developers → API keys, create a restricted key instead of using the full secret key, so a leaked key can do less. Give it write access to Checkout Sessions, then confirm a test purchase works with it.
 7. **Vercel.** In Production environment variables set `STRIPE_SECRET_KEY` (the `rk_live_...` key), `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_...`), `STRIPE_WEBHOOK_SECRET` (from step 5) and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`). Redeploy: `NEXT_PUBLIC_` values are built into the site, so a change only takes effect after a new deploy.
 8. **One real purchase.** Buy the cheapest item with your own card, check the VAT on the receipt and the order in the Dashboard and Vercel logs, then refund it from the Dashboard.

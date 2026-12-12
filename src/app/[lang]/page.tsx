@@ -8,15 +8,16 @@ import { ProductThumb } from "@/components/product-thumb";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
 import type { Dict } from "@/i18n/es";
-import { findCollection, findProduct, money, THEMES, type Art } from "@/lib/catalog";
+import { money, type Art } from "@/lib/catalog";
+import { getCatalog, getHomepage } from "@/lib/catalog-server";
 import { mosaicTiles } from "@/lib/mosaic";
 
+// Drawn art for hero slides without a photo or a product.
 const HERO_ART: Art[] = [
-  findProduct("raijin")!.art,
+  { pattern: "speedlines", colors: ["#ffd23f", "#f16235", "#1a0f0a"], shape: "octagon", finish: "black" },
   { pattern: "cosmos", colors: ["#ffd23f", "#40bec1", "#124370"], shape: "octagon", finish: "gold" },
   { pattern: "sakura", colors: ["#ffe3ec", "#f16235", "#1b2a4a"], finish: "steel" },
 ];
-const FAVORITES = ["raijin", "sakura-yume", "kurogane", "kizuna", "mochi", "enso", "tsuki", "neko-cafe", "titan-09"];
 const SPLIT_ART: Art[] = [
   { pattern: "mecha", colors: ["#f16235", "#2f7a3a", "#12351c"] },
   { pattern: "sakura", colors: ["#ffe3ec", "#f28bb0", "#8fd3f4"] },
@@ -24,22 +25,35 @@ const SPLIT_ART: Art[] = [
 ];
 
 export default async function Home() {
-  const { lang, t } = await getDict();
+  const [{ lang, t }, catalog, home] = await Promise.all([getDict(), getCatalog(), getHomepage()]);
   const h = t.home;
   const p = (path: string) => localePath(lang, path);
-  const featured = findProduct("raijin")!;
+  const featured = catalog.find(home.featured) ?? catalog.products.find((x) => x.kind === "watch")!;
+  const art = (slug: string) => (catalog.collection(slug) ?? catalog.collections[0]!).art;
+  const slides = home.hero.map((s, i) => {
+    const product = s.product ? catalog.find(s.product) : undefined;
+    return {
+      eyebrow: s.eyebrow[lang],
+      title: s.title[lang],
+      cta: s.cta[lang],
+      href: p(s.href),
+      image: s.image,
+      art: product?.art ?? HERO_ART[i % HERO_ART.length]!,
+    };
+  });
 
   return (
     <>
-      <HeroSlideshow slides={h.hero.map((s, i) => ({ ...s, href: p(s.href), art: HERO_ART[i]! }))} />
+      <HeroSlideshow slides={slides} />
 
       <section className="section-block">
         <div className="page-pad">
           <SectionHead title={h.collections.title} sub={h.collections.sub} />
         </div>
         <Carousel per={4.4} label={h.collections.title} className="page-pad-left">
-          {["all", ...THEMES].map((slug) => {
-            const c = findCollection(slug)!;
+          {["all", ...catalog.themes].map((slug) => {
+            const c = catalog.collection(slug);
+            if (!c) return null;
             return (
               <Link key={slug} href={p(`/collections/${slug}`)} className="cat-tile">
                 <Media slot="tile" src={c.banner} art={c.art} alt="" id={`cat-${slug}`} sizes="(max-width: 760px) 70vw, 23vw" />
@@ -54,7 +68,7 @@ export default async function Home() {
       </section>
 
       <section className="banner">
-        <Media slot="banner" art={findCollection("for-her")!.art} alt="" id="for-her" fill sizes="100vw" />
+        <Media slot="banner" art={art("for-her")} alt="" id="for-her" fill sizes="100vw" />
         <div className="banner-copy">
           <h2>{h.forHer.title}</h2>
           <p>{h.forHer.sub}</p>
@@ -66,10 +80,10 @@ export default async function Home() {
 
       <section className="cards3">
         {h.cards.map((card, i) => {
-          const c = findCollection(i === 0 ? "unique-pieces" : i === 1 ? "limited-edition" : "shojo")!;
+          const cardArt = art(i === 0 ? "unique-pieces" : i === 1 ? "limited-edition" : "shojo");
           return (
             <Link key={card.title} href={p(card.href)} className={`card3${i === 2 ? " card3-dark" : ""}`}>
-              <Media slot="card" art={c.art} alt="" id={`card3-${i}`} sizes="(max-width: 760px) 100vw, 33vw" />
+              <Media slot="card" art={cardArt} alt="" id={`card3-${i}`} sizes="(max-width: 760px) 100vw, 33vw" />
               <div className="card3-body">
                 <h3>{card.title}</h3>
                 <p>{card.sub}</p>
@@ -89,9 +103,10 @@ export default async function Home() {
           <SectionHead title={h.favorites.title} sub={h.favorites.sub} />
         </div>
         <Carousel per={4.4} label={h.favorites.title} className="page-pad-left">
-          {FAVORITES.map((slug) => (
-            <ProductCard key={slug} product={findProduct(slug)!} sizes="(max-width: 760px) 70vw, 23vw" />
-          ))}
+          {home.favorites.flatMap((slug) => {
+            const product = catalog.find(slug);
+            return product ? [<ProductCard key={slug} product={product} sizes="(max-width: 760px) 70vw, 23vw" />] : [];
+          })}
         </Carousel>
       </section>
 
@@ -117,7 +132,7 @@ export default async function Home() {
         <div className="page-pad">
           <SectionHead title={h.mosaic.title} sub={h.mosaic.sub} />
         </div>
-        <Mosaic tiles={mosaicTiles(t, lang)} />
+        <Mosaic tiles={mosaicTiles(catalog, t, lang)} />
       </section>
 
       <div className="page-pad trust-wrap">

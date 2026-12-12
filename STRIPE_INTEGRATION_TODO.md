@@ -51,7 +51,7 @@ Removed from the session when moving from the hosted page to the form: `success_
 |----------|------|------|
 | `STRIPE_SECRET_KEY` | `sk_test_...` (set) | `rk_live_...` restricted key |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_test_...` (set) | `pk_live_...` |
-| `STRIPE_WEBHOOK_SECRET` | From `stripe listen` (**not set yet**) | From the Dashboard webhook endpoint |
+| `STRIPE_WEBHOOK_SECRET` | From `stripe listen` (set) | From the Dashboard webhook endpoint |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://nanudi.com` |
 
 **Dependencies:** `stripe` (server), `@stripe/stripe-js` and `@stripe/react-stripe-js` (payment form). `npm install` covers them. Stripe.js itself always loads from js.stripe.com, never from the bundle.
@@ -82,7 +82,8 @@ Use any future expiry date, any CVC and any postcode. Klarna, PayPal and Bizum o
 
 **Before launch**
 
-- [ ] Fill in `STRIPE_WEBHOOK_SECRET` in `.env.local` from `stripe listen --api-key sk_test_... --forward-to localhost:3000/api/stripe/webhook`, and check that a test order is logged.
+- [x] `STRIPE_WEBHOOK_SECRET` set locally; test orders and commission payments arrive in `/admin`.
+- [ ] Production webhook endpoint with the six events in [docs/admin.md](docs/admin.md#stripe-events).
 - [ ] Confirm the VAT scheme with your tax advisor: Spain "small seller" now, or OSS.
 - [ ] Do the [Going live](docs/stripe.md#going-live) steps: activate the account, add VAT and payment methods in live mode, register `nanudi.com` for Apple Pay and Google Pay, add the webhook endpoint, create a restricted key, set the live keys in Vercel, make one real purchase and refund it.
 - [ ] Customer receipts: turn on Settings → Customer emails → Successful payments, so buyers get an email from Stripe. The site doesn't send one itself yet.
@@ -92,9 +93,10 @@ Use any future expiry date, any CVC and any postcode. Klarna, PayPal and Bizum o
 
 **Later**
 
-- [ ] An order list of your own. Orders live only in the Stripe Dashboard; `fulfill()` in the webhook just logs them. Add a database and an order-confirmation email there when volume calls for it.
-- [ ] Stock. Sold-out pieces are set by hand in `catalog.ts`, and checkout doesn't lower stock after a sale, so a one-of-a-kind watch can sell twice if two people check out at once.
-- [ ] Bespoke commissions. They're quoted by email today. Stripe Invoices or Payment Links (with tax on) can take a deposit and the final payment.
+- [x] An order list of your own: the admin panel (`/admin`, [docs/admin.md](docs/admin.md)).
+- [ ] Production database, Blob storage and Resend for the admin panel ([docs/admin.md](docs/admin.md#deploy-vercel)).
+- [x] Stock: lowered on payment, and held during checkout so a one-of-a-kind watch can't sell twice.
+- [x] Bespoke commissions: quote, deposit, sketch approval and balance through the customer's private page (Admin → Encargos).
 - [ ] Business buyers. Turning on VAT number collection (`tax_id_collection`) lets EU businesses get the reverse charge and a proper invoice.
 - [ ] Watch the €10,000 EU threshold. Tax → Registrations shows "Needs attention" when Stripe thinks you may need to register elsewhere.
 

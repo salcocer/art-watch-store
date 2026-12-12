@@ -1,6 +1,7 @@
 import type { Art, L } from "@/lib/catalog";
 
-// Blog posts. Body paragraphs are separated by a blank line; a line starting
+// The blog the database starts with (src/db/seed.ts); after that, edit posts in
+// Admin → Contenido. Body paragraphs are separated by a blank line; a line starting
 // with "## " is a heading. Cover photos go in /public/images/blog/, 1600×900.
 
 export interface Post {

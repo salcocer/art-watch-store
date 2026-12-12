@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmt, localePath } from "@/i18n/config";
-import { STORE } from "@/lib/catalog";
+import { useStoreSettings } from "./catalog-provider";
 import { useI18n } from "./i18n-provider";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -11,6 +11,7 @@ type Status = "idle" | "sending" | "sent" | "error";
 /** Contact and bespoke commission form. Posts to /api/contact. */
 export function LeadForm({ kind, tone = "light" }: { kind: "contact" | "bespoke"; tone?: "light" | "card" }) {
   const { lang, ui } = useI18n();
+  const store = useStoreSettings();
   const f = ui.form;
   const [status, setStatus] = useState<Status>("idle");
 
@@ -30,6 +31,8 @@ export function LeadForm({ kind, tone = "light" }: { kind: "contact" | "bespoke"
           baseModel: data.get("baseModel") || undefined,
           message: data.get("message"),
           optIn: data.get("optIn") === "on",
+          lang,
+          website: data.get("website") || undefined,
         }),
       });
       setStatus(res.ok ? "sent" : "error");
@@ -42,6 +45,7 @@ export function LeadForm({ kind, tone = "light" }: { kind: "contact" | "bespoke"
 
   return (
     <form className={`lead-form form-${tone}`} onSubmit={submit}>
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
       <input name="name" placeholder={f.firstName} aria-label={f.firstName} required autoComplete="given-name" />
       <input name="email" type="email" placeholder={f.email} aria-label={f.email} required autoComplete="email" />
       <label className="check">
@@ -59,7 +63,7 @@ export function LeadForm({ kind, tone = "light" }: { kind: "contact" | "bespoke"
       <button className="btn btn-block btn-form" disabled={status === "sending"}>
         {status === "sending" ? f.sending : f.submit}
       </button>
-      {status === "error" && <p className="form-error">{fmt(f.error, { email: STORE.email })}</p>}
+      {status === "error" && <p className="form-error">{fmt(f.error, { email: store.email })}</p>}
       <p className="form-note">
         {f.privacy.split(/(\{privacy\}|\{terms\})/).map((part, i) =>
           part === "{privacy}" ? (
@@ -81,7 +85,8 @@ export function LeadForm({ kind, tone = "light" }: { kind: "contact" | "bespoke"
 
 /** Email sign-up. Posts to /api/newsletter. */
 export function NewsletterForm({ tone = "dark" }: { tone?: "dark" | "light" }) {
-  const { ui } = useI18n();
+  const { lang, ui } = useI18n();
+  const store = useStoreSettings();
   const [status, setStatus] = useState<Status>("idle");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -92,7 +97,7 @@ export function NewsletterForm({ tone = "dark" }: { tone?: "dark" | "light" }) {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, lang, source: "footer" }),
       });
       setStatus(res.ok ? "sent" : "error");
     } catch {
@@ -107,7 +112,7 @@ export function NewsletterForm({ tone = "dark" }: { tone?: "dark" | "light" }) {
       <button className="btn btn-navy" disabled={status === "sending"}>
         {ui.newsletter.button}
       </button>
-      {status === "error" && <p className="form-error">{fmt(ui.form.error, { email: STORE.email })}</p>}
+      {status === "error" && <p className="form-error">{fmt(ui.form.error, { email: store.email })}</p>}
     </form>
   );
 }

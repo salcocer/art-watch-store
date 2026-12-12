@@ -1,6 +1,7 @@
 import type { L } from "@/lib/catalog";
 
-// Policy pages. These are starting templates: have them checked before launch.
+// The policy pages the database starts with (src/db/seed.ts); after that, edit
+// them in Admin → Contenido. These are starting templates: have them checked before launch.
 // Paragraphs are separated by a blank line.
 
 export interface Policy {
