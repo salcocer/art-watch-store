@@ -6,8 +6,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { localePath, type Locale } from "@/i18n/config";
 import { useStore } from "@/lib/cart";
+import { PRODUCTS } from "@/lib/catalog";
 import type { CartLine, CheckoutResponse } from "@/lib/schemas";
 import { useI18n } from "./i18n-provider";
+import { ProductThumb } from "./product-thumb";
 
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 
@@ -142,13 +144,22 @@ function OrderSummary() {
   const result = useCheckoutForm();
   if (result.type !== "success") return <aside className="checkout-summary" aria-busy="true" />;
   const { lineItems, total } = result.checkout;
+  // Line items carry the catalog name, which is unique, so it finds the product and its photo.
+  const items = lineItems.map((item) => ({ item, product: PRODUCTS.find((p) => p.name === item.name) }));
+  const hero = (items.find((i) => i.product?.kind === "watch") ?? items[0])?.product;
 
   return (
     <aside className="checkout-summary">
+      {hero && (
+        <div className="checkout-hero">
+          <ProductThumb product={hero} id="checkout-hero" sizes="(max-width: 990px) 200px, 312px" alt={hero.name} priority />
+        </div>
+      )}
       <h2>{ui.checkout.summary}</h2>
       <ul>
-        {lineItems.map((item) => (
+        {items.map(({ item, product }) => (
           <li key={item.id}>
+            <span className="order-thumb">{product && <ProductThumb product={product} id={`checkout-${item.id}`} sizes="56px" />}</span>
             <span>
               {item.name}
               {item.quantity > 1 && <span className="muted"> × {item.quantity}</span>}

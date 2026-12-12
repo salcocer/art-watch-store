@@ -515,7 +515,7 @@ export const en: Dict = {
   },
 
   thanks: {
-    title: "Your watch is on the easel",
+    title: "Thank you! Your order is confirmed",
     kicker: "Order confirmed",
     paid: "We've emailed a receipt to {email}. We'll send tracking as soon as it leaves the studio.",
     unpaid: "If you just paid, your receipt is on its way to your inbox.",

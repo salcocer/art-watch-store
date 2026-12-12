@@ -3647,12 +3647,34 @@ button {
   list-style: none;
 }
 
-.checkout-summary li,
 .checkout-summary dl > div {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   font-size: 14px;
+}
+
+.checkout-hero {
+  overflow: hidden;
+  margin-bottom: 20px;
+  border-radius: var(--radius);
+  background: #f9f9f9;
+}
+
+/* A line in the checkout summary or the thank-you order: photo, name, price. */
+.checkout-summary li,
+.thanks-order li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.order-thumb {
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f9f9f9;
 }
 
 .checkout-summary dl {
@@ -3675,6 +3697,71 @@ button {
   margin-top: 8px;
 }
 
+/* Thank-you page */
+.thanks {
+  max-width: 600px;
+  padding-top: 56px;
+}
+
+.thanks-watch {
+  overflow: hidden;
+  width: min(280px, 70vw);
+  border-radius: var(--radius);
+  background: #f9f9f9;
+  animation: thanks-pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes thanks-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85) rotate(-4deg);
+  }
+}
+
+.thanks-order {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 8px 0;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: left;
+}
+
+.thanks-order h2 {
+  font-size: 16px;
+}
+
+.thanks-order ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thanks-order li {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.thanks-order dl {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.thanks-order dl > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.thanks-order dd {
+  margin: 0;
+}
+
 .checkout-back {
   margin-top: 32px;
   font-size: 14px;
@@ -3689,6 +3776,11 @@ button {
   .checkout-summary {
     position: static;
     order: -1;
+  }
+
+  .checkout-hero {
+    width: 200px;
+    margin: 0 auto 16px;
   }
 }
 

@@ -515,7 +515,7 @@ export const es = {
   },
 
   thanks: {
-    title: "Tu reloj ya está en el caballete",
+    title: "¡Gracias! Tu pedido está confirmado",
     kicker: "Pedido confirmado",
     paid: "Te hemos enviado el recibo a {email}. Te avisaremos con el número de seguimiento en cuanto salga del taller.",
     unpaid: "Si acabas de pagar, el recibo está de camino a tu correo.",
