@@ -28,7 +28,7 @@ export interface Product {
   slug: string;
   name: string;
   kind: "watch" | "strap" | "storage";
-  /** Theme collection: shonen, shojo, mecha, kawaii or minimal. */
+  /** Theme collection: shonen, shojo, mecha, kawaii, minimal, anime or nature. */
   theme?: string;
   tag?: ProductTag;
   badges?: Badge[];
@@ -83,7 +83,16 @@ const T = {
   mecha: { pattern: "mecha", colors: ["#40bec1", "#2b5d8a", "#0b1a2b"] },
   kawaii: { pattern: "kawaii", colors: ["#fff4c2", "#ffb3c7", "#b9e6f0"] },
   minimal: { pattern: "enso", colors: ["#111111", "#9a9a9a", "#f4f1ea"] },
+  anime: { pattern: "speedlines", colors: ["#ffd23f", "#40bec1", "#124370"] },
+  nature: { pattern: "waves", colors: ["#e9f4f2", "#6fae7b", "#2b5d4a"] },
 } satisfies Record<string, Art>;
+
+// Example designs on the two base models: a slim watch with a brown leather strap,
+// and a steel watch with a fluted bezel and bracelet. Photos are mockups made from
+// the artwork in /marketing; replace them with photos of the finished watches.
+const LEATHER = { es: "Caja fina de acero con correa de piel marrón.", en: "Slim steel case on a brown leather strap." };
+const STEEL = { es: "Caja de acero con bisel estriado y brazalete de acero.", en: "Steel case with a fluted bezel and steel bracelet." };
+const photos = (slug: string) => [`/images/products/${slug}/1.jpg`, `/images/products/${slug}/2.jpg`];
 
 // Placeholder products: replace names, prices, text and photos with your own.
 export const PRODUCTS: Product[] = [
@@ -312,6 +321,152 @@ export const PRODUCTS: Product[] = [
     art: { pattern: "enso", colors: ["#d4af37", "#5a5a5a", "#0d0d0d"], finish: "black" },
   },
   {
+    slug: "satori",
+    name: "Satori",
+    kind: "watch",
+    theme: "anime",
+    badges: ["new"],
+    price: 149,
+    tagline: { es: "Un kanji y un salto mortal", en: "One kanji, one somersault" },
+    description: {
+      es: `Naranja intenso, el kanji 悟 en el centro y un pequeño luchador dando una voltereta hacia las 7. ${STEEL.es}`,
+      en: `Bold orange, the kanji 悟 at the centre and a little fighter flipping towards 7 o'clock. ${STEEL.en}`,
+    },
+    photos: photos("satori"),
+    art: { pattern: "speedlines", colors: ["#ffffff", "#f39a1e", "#1a0f0a"], finish: "steel" },
+  },
+  {
+    slug: "boken",
+    name: "Bōken",
+    kind: "watch",
+    theme: "anime",
+    badges: ["new"],
+    price: 129,
+    tagline: { es: "Un sombrero de paja y todo el mar por delante", en: "A straw hat and the whole sea ahead" },
+    description: {
+      es: `Un sombrero de paja sobre fondo negro: la mirada escondida, la aventura a punto de empezar. ${LEATHER.es}`,
+      en: `A straw hat on black: eyes hidden, the adventure about to begin. ${LEATHER.en}`,
+    },
+    photos: photos("boken"),
+    art: { pattern: "speedlines", colors: ["#f2c14e", "#c0392b", "#0d0d0d"], finish: "steel" },
+  },
+  {
+    slug: "kage",
+    name: "Kage",
+    kind: "watch",
+    theme: "anime",
+    price: 149,
+    tagline: { es: "Silencioso como una sombra", en: "Silent as a shadow" },
+    description: {
+      es: `Un perfil afilado en azules y grises, como recortado en papel. Para quien prefiere no hacer ruido. ${STEEL.es}`,
+      en: `A sharp profile in blues and greys, as if cut from paper. For those who'd rather not make a sound. ${STEEL.en}`,
+    },
+    photos: photos("kage"),
+    art: { pattern: "speedlines", colors: ["#c9d3e0", "#5b7394", "#1c2533"], finish: "steel" },
+  },
+  {
+    slug: "inyo",
+    name: "In'yō",
+    kind: "watch",
+    theme: "anime",
+    badges: ["new"],
+    price: 129,
+    tagline: { es: "Dos mitades, un solo guerrero", en: "Two halves, one warrior" },
+    description: {
+      es: `Un guerrero chibi partido en dos: pelo azul a un lado, rosa al otro. El reloj más divertido de la colección. ${LEATHER.es}`,
+      en: `A chibi warrior split down the middle: blue hair on one side, pink on the other. The most fun watch in the collection. ${LEATHER.en}`,
+    },
+    photos: photos("inyo"),
+    art: { pattern: "speedlines", colors: ["#7fe3ff", "#ff6fb1", "#3a1f5c"], finish: "steel" },
+  },
+  {
+    slug: "bakuhatsu",
+    name: "Bakuhatsu",
+    kind: "watch",
+    theme: "anime",
+    price: 159,
+    tagline: { es: "Una explosión en cada segundo", en: "An explosion in every second" },
+    description: {
+      es: `Un héroe en pleno salto sobre amarillo puro, con el pelo en llamas. ${STEEL.es}`,
+      en: `A hero mid-leap on pure yellow, hair on fire. ${STEEL.en}`,
+    },
+    photos: photos("bakuhatsu"),
+    art: { pattern: "speedlines", colors: ["#fff1d6", "#f5b031", "#1f3b2a"], finish: "steel" },
+  },
+  {
+    slug: "midori",
+    name: "Midori",
+    kind: "watch",
+    theme: "nature",
+    badges: ["new"],
+    price: 119,
+    tagline: { es: "Un bosque en tu muñeca", en: "A forest on your wrist" },
+    description: {
+      es: `Hojas de helecho en verde profundo, como mirar el suelo del bosque después de la lluvia. ${LEATHER.es}`,
+      en: `Fern leaves in deep green, like looking at the forest floor after the rain. ${LEATHER.en}`,
+    },
+    photos: photos("midori"),
+    art: { pattern: "waves", colors: ["#a8e0a0", "#2e8b57", "#0f3d24"], finish: "steel" },
+  },
+  {
+    slug: "hanazono",
+    name: "Hanazono",
+    kind: "watch",
+    theme: "nature",
+    forHer: true,
+    price: 119,
+    tagline: { es: "Un jardín que nunca se marchita", en: "A garden that never wilts" },
+    description: {
+      es: `Cientos de flores rosas y una mariposa escondida cerca de las 4. ¿La encuentras? ${LEATHER.es}`,
+      en: `Hundreds of pink flowers and a butterfly hiding near 4 o'clock. Can you spot it? ${LEATHER.en}`,
+    },
+    photos: photos("hanazono"),
+    art: { pattern: "sakura", colors: ["#ffe3ec", "#e75a8c", "#5b2a4a"], finish: "steel" },
+  },
+  {
+    slug: "kagami",
+    name: "Kagami",
+    kind: "watch",
+    theme: "nature",
+    badges: ["new"],
+    price: 139,
+    tagline: { es: "Montañas que se miran en el lago", en: "Mountains mirrored in the lake" },
+    description: {
+      es: `Picos nevados reflejados en un lago en calma, en azules suaves. El paisaje más sereno de la colección. ${STEEL.es}`,
+      en: `Snowy peaks reflected in a still lake, in soft blues. The calmest landscape in the collection. ${STEEL.en}`,
+    },
+    photos: photos("kagami"),
+    art: { pattern: "waves", colors: ["#e6eef6", "#7fa6c9", "#2b4a6b"], finish: "steel" },
+  },
+  {
+    slug: "sora",
+    name: "Sora",
+    kind: "watch",
+    theme: "nature",
+    price: 119,
+    tagline: { es: "Siempre hace buen tiempo", en: "Always fair weather" },
+    description: {
+      es: `Un cielo turquesa y una nube blanca subiendo desde las 6. Un día de verano que no se acaba. ${LEATHER.es}`,
+      en: `A turquoise sky and a white cloud rising from 6 o'clock. A summer day that never ends. ${LEATHER.en}`,
+    },
+    photos: photos("sora"),
+    art: { pattern: "waves", colors: ["#ffffff", "#2bb3c0", "#0f6e7a"], finish: "steel" },
+  },
+  {
+    slug: "yuyake",
+    name: "Yūyake",
+    kind: "watch",
+    theme: "nature",
+    price: 139,
+    tagline: { es: "La hora dorada, a todas horas", en: "Golden hour, all day long" },
+    description: {
+      es: `Nubes de atardecer en coral y malva. Cada vez que miras la hora, se pone el sol. ${STEEL.es}`,
+      en: `Sunset clouds in coral and mauve. Every time you check the time, the sun goes down. ${STEEL.en}`,
+    },
+    photos: photos("yuyake"),
+    art: { pattern: "cosmos", colors: ["#ffc59e", "#d9705a", "#3b3550"], finish: "steel" },
+  },
+  {
     slug: "strap-nylon-black",
     name: "Correa Nylon Negra",
     kind: "strap",
@@ -361,7 +516,7 @@ export const PRODUCTS: Product[] = [
 
 const isWatch = (p: Product) => p.kind === "watch";
 
-export const THEMES = ["shonen", "shojo", "mecha", "kawaii", "minimal"] as const;
+export const THEMES = ["shonen", "shojo", "mecha", "kawaii", "minimal", "anime", "nature"] as const;
 
 export const COLLECTIONS: Collection[] = [
   {
@@ -408,6 +563,22 @@ export const COLLECTIONS: Collection[] = [
     description: { es: "Un solo trazo. Nada más.", en: "One stroke. Nothing more." },
     filter: (p) => p.theme === "minimal",
     art: T.minimal,
+  },
+  {
+    slug: "anime",
+    title: { es: "Anime", en: "Anime" },
+    description: { es: "Héroes, rivales y aventuras en la esfera.", en: "Heroes, rivals and adventures on the dial." },
+    filter: (p) => p.theme === "anime",
+    art: T.anime,
+    banner: "/images/collections/anime.jpg",
+  },
+  {
+    slug: "nature",
+    title: { es: "Naturaleza", en: "Nature" },
+    description: { es: "Bosques, flores, montañas y cielos.", en: "Forests, flowers, mountains and skies." },
+    filter: (p) => p.theme === "nature",
+    art: T.nature,
+    banner: "/images/collections/nature-clouds.jpg",
   },
   {
     slug: "unique-pieces",
