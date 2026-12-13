@@ -30,11 +30,7 @@ export function ProductForm({ product, themes, readOnly }: { product?: Product; 
                 <label className="a-field">
                   <span>Nombre</span>
                   <input name="name" defaultValue={p?.name} required />
-                </label>
-                <label className="a-field">
-                  <span>Dirección (slug)</span>
-                  <input name="slug" defaultValue={p?.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
-                  <small>/products/{p?.slug ?? "…"}. Cambiarla rompe enlaces ya compartidos.</small>
+                  <small>{p ? `Dirección: /products/${p.slug} (cambia si cambias el nombre)` : "La dirección se crea sola a partir del nombre, en minúsculas."}</small>
                 </label>
               </div>
               <div className="a-form-row">
@@ -118,6 +114,14 @@ export function ProductForm({ product, themes, readOnly }: { product?: Product; 
               <label className="a-field">
                 <span>Orden (menor primero)</span>
                 <input name="sort" type="number" defaultValue={p?.sort ?? 0} />
+              </label>
+              <label className="a-check">
+                <input type="checkbox" name="homeCarousel" defaultChecked={p?.homeCarousel} /> Mostrar en el slideshow de inicio (fotos grandes de arriba)
+              </label>
+              <label className="a-field">
+                <span>Posición en el slideshow (opcional, menor primero)</span>
+                <input name="homeCarouselPos" type="number" min={1} defaultValue={p?.homeCarouselPos ?? ""} />
+                <small>Sin número, van después de los numerados, primero los últimos que marques.</small>
               </label>
             </div>
           </Card>

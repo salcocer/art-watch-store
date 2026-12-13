@@ -4,6 +4,7 @@ import { POSTS } from "@/content/blog";
 import { POLICIES } from "@/content/policies";
 import type { DB } from "./index";
 import { collections, pages, posts, products } from "./schema";
+import { PHOTO_SLOTS } from "@/lib/photo-slots";
 import { SEED_COLLECTIONS, SEED_PRODUCTS } from "./seed-data/catalog";
 
 // Fills empty tables with the store's starting content. Tables that already
@@ -32,7 +33,8 @@ export async function seed(db: DB) {
           edition: p.edition ?? null,
           tagline: p.tagline,
           description: p.description,
-          photos: (p.photos ?? []).map((url) => ({ url })),
+          // Five photos fill the five standard slots, in order.
+          photos: (p.photos ?? []).map((url, i) => (p.photos?.length === PHOTO_SLOTS.length ? { url, slot: PHOTO_SLOTS[i]!.key } : { url })),
           art: p.art,
           baseModel: p.description.es.includes("correa de piel") ? "leather" : p.description.es.includes("brazalete de acero") ? "steel" : null,
           sort: i,

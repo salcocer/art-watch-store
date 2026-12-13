@@ -68,10 +68,10 @@ export interface HomepageSettings {
 
 export const HOMEPAGE: HomepageSettings = {
   hero: [
-    { eyebrow: { es: "Edición limitada", en: "Limited Edition" }, title: { es: "Raijin", en: "Raijin" }, cta: { es: "Descubrir", en: "Discover" }, href: "/products/raijin", product: "raijin" },
-    { eyebrow: { es: "Temporada de regalos", en: "Gift Season" }, title: { es: "Hasta un 20% de descuento", en: "Up to 20% off" }, cta: { es: "Descubrir", en: "Discover" }, href: "/collections/gifts" },
+    { eyebrow: { es: "Colección Anime", en: "Anime Collection" }, title: { es: "Satori", en: "Satori" }, cta: { es: "Descubrir", en: "Discover" }, href: "/products/satori", product: "satori" },
+    { eyebrow: { es: "Colección Naturaleza", en: "Nature Collection" }, title: { es: "Midori", en: "Midori" }, cta: { es: "Descubrir", en: "Discover" }, href: "/products/midori", product: "midori" },
     { eyebrow: { es: "A medida", en: "Bespoke" }, title: { es: "Tu anime, pintado a mano", en: "Your anime, painted by hand" }, cta: { es: "Empezar", en: "Start" }, href: "/pages/bespoke" },
   ],
-  featured: "raijin",
-  favorites: ["raijin", "sakura-yume", "kurogane", "kizuna", "mochi", "enso", "tsuki", "neko-cafe", "titan-09"],
+  featured: "satori",
+  favorites: ["satori", "midori", "kage", "hanazono", "bakuhatsu", "sora", "boken", "kagami", "inyo", "yuyake"],
 };

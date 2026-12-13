@@ -48,10 +48,16 @@ export interface Product {
   /** Square photos; the first is the main shot. */
   photos?: string[];
   photoAlts?: (L | undefined)[];
+  /** Wide photo for the home slideshow (photo 1); not part of `photos`. */
+  heroPhoto?: string;
   art: Art;
   baseModel?: string;
   /** Personalised pieces can't be returned. */
   personalised?: boolean;
+  /** Picked for the home page carousel: position (lower first), then when it was picked (ms). */
+  homeCarousel?: boolean;
+  homeCarouselPos?: number;
+  homeCarouselAt?: number;
 }
 
 export type CollectionRule =

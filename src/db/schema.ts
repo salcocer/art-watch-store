@@ -121,7 +121,8 @@ export const webhookEvents = pgTable("webhook_events", {
 
 /* ───────────── Catalog ───────────── */
 
-export type Photo = { url: string; alt?: L };
+/** `slot` marks one of the five standard photos (see src/lib/photo-slots.ts). */
+export type Photo = { url: string; alt?: L; slot?: string };
 export type Rights = { source: "own" | "commissioned" | "licensed" | "customer" | "unknown"; note?: string };
 export type ArtJson = { pattern: string; colors: [string, string, string]; shape?: string; finish?: string };
 
@@ -150,6 +151,10 @@ export const products = pgTable("products", {
   rights: jsonb().$type<Rights>(),
   status: text().$type<"draft" | "published" | "archived">().notNull().default("published"),
   sort: integer().notNull().default(0),
+  /** Shown in the home page carousel; position first (lower first), then most recently picked. */
+  homeCarousel: boolean().notNull().default(false),
+  homeCarouselPos: integer(),
+  homeCarouselAt: timestamp({ withTimezone: true }),
   createdAt: now(),
   updatedAt: now(),
 });

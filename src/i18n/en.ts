@@ -115,7 +115,7 @@ export const en: Dict = {
 
   home: {
     hero: [
-      { eyebrow: "Limited Edition", title: "Raijin", cta: "Discover", href: "/products/raijin" },
+      { eyebrow: "Anime Collection", title: "Satori", cta: "Discover", href: "/products/satori" },
       { eyebrow: "Gift Season", title: "Up to 20% off", cta: "Discover", href: "/collections/gifts" },
       { eyebrow: "Bespoke", title: "Your anime, painted by hand", cta: "Start", href: "/pages/bespoke" },
     ],
@@ -160,7 +160,7 @@ export const en: Dict = {
     all: "All Watches",
     unique: "One-of-One Pieces",
     limited: "Limited Edition",
-    shonen: "Shōnen",
+    anime: "Anime",
     storage: "Watch Storage",
     straps: "Straps",
     bespoke: "Design Your Watch",

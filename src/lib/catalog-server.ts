@@ -9,12 +9,20 @@ import { HOMEPAGE, STORE, type HomepageSettings, type StoreSettings } from "./st
 // The published catalog and store settings, cached until the admin panel saves
 // a change (which calls updateTag/revalidateTag with these tags).
 
+// In development the cache is kept on disk across restarts, so data changed by a
+// migration at startup could be hidden behind an old copy. A key per server start avoids that.
+const DEV_RUN = process.env.NODE_ENV === "development" ? `-${Date.now()}` : "";
+
 export const CATALOG_TAG = "catalog";
 export const SETTINGS_TAG = "settings";
 
 type Row = typeof products.$inferSelect;
 
 export function toProduct(r: Row): Product {
+  // Photo 1 ("Foto para el carrusel") is a wide banner for the home slideshow. Everywhere else
+  // (cards, gallery, cart) uses the square photos, so it's kept apart when there are others.
+  const hero = r.photos.find((p) => p.slot === "carousel");
+  const square = hero && r.photos.length > 1 ? r.photos.filter((p) => p !== hero) : r.photos;
   return {
     slug: r.slug,
     name: r.name,
@@ -29,11 +37,15 @@ export function toProduct(r: Row): Product {
     edition: r.edition ?? undefined,
     tagline: r.tagline,
     description: r.description,
-    photos: r.photos.map((p) => p.url),
-    photoAlts: r.photos.map((p) => p.alt),
+    photos: square.map((p) => p.url),
+    photoAlts: square.map((p) => p.alt),
+    heroPhoto: hero?.url,
     art: r.art as Art,
     baseModel: r.baseModel ?? undefined,
     personalised: r.personalised,
+    homeCarousel: r.homeCarousel,
+    homeCarouselPos: r.homeCarouselPos ?? undefined,
+    homeCarouselAt: r.homeCarouselAt?.getTime(),
   };
 }
 
@@ -56,7 +68,7 @@ const loadCatalog = unstable_cache(
       })),
     };
   },
-  ["catalog-v1"],
+  ["catalog-v3" + DEV_RUN],
   { tags: [CATALOG_TAG] },
 );
 
@@ -75,7 +87,7 @@ const loadSettings = unstable_cache(
     const [row] = await db.select().from(settings).where(eq(settings.key, "store"));
     return { ...STORE, ...((row?.value as Partial<StoreSettings>) ?? {}) };
   },
-  ["settings-store-v1"],
+  ["settings-store-v1" + DEV_RUN],
   { tags: [SETTINGS_TAG] },
 );
 
@@ -90,7 +102,7 @@ const loadHomepage = unstable_cache(
     const [row] = await db.select().from(settings).where(eq(settings.key, "homepage"));
     return { ...HOMEPAGE, ...((row?.value as Partial<HomepageSettings>) ?? {}) };
   },
-  ["settings-homepage-v1"],
+  ["settings-homepage-v4" + DEV_RUN],
   { tags: [SETTINGS_TAG] },
 );
 
