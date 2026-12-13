@@ -37,7 +37,6 @@ export function Footer({ t, lang, store: STORE }: { t: Dict; lang: Locale; store
             <li><Link href={p("/collections/all")}>{f.links.watches}</Link></li>
             <li><Link href={p("/collections/straps")}>{f.links.straps}</Link></li>
             <li><Link href={p("/collections/storage")}>{f.links.storage}</Link></li>
-            <li><Link href={p("/collections/gifts")}>{f.links.gifts}</Link></li>
           </ul>
         </nav>
         <nav aria-label={f.about}>

@@ -14,9 +14,9 @@ export function mosaicTiles(catalog: Catalog, t: Dict, lang: Locale): MosaicTile
     c("all", m.all),
     c("unique-pieces", m.unique),
     c("limited-edition", m.limited),
-    c("shonen", m.shonen),
+    c("anime", m.anime),
     c("storage", m.storage),
     c("straps", m.straps),
-    { label: m.bespoke, href: localePath(lang, "/pages/bespoke"), art: (catalog.find("sakura-yume") ?? catalog.products[0]!).art },
+    { label: m.bespoke, href: localePath(lang, "/pages/bespoke"), art: (catalog.find("satori") ?? catalog.products[0]!).art },
   ];
 }

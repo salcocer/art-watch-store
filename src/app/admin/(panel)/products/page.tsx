@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge, Empty, PageHead, Tabs, Thumb } from "@/components/admin/ui";
+import { Icon } from "@/components/icons";
 import { getDb } from "@/db";
 import { collections, products } from "@/db/schema";
 import { can, requireAdmin } from "@/lib/admin/dal";
 import { eur } from "@/lib/admin/format";
-import { bulkPrices } from "./actions";
+import { bulkPrices, toggleHomeCarousel, toggleProductStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Productos" };
 
@@ -114,6 +115,33 @@ export default async function ProductsPage({ searchParams }: Props) {
                     </td>
                     <td className="num">{p.stock == null ? <span className="a-muted">Por encargo</span> : p.stock === 0 ? <Badge tone="red">Agotado</Badge> : p.stock}</td>
                     <td>
+                      {editor && p.status !== "archived" && (
+                        <button
+                          type="submit"
+                          form="toggle-status"
+                          name="slug"
+                          value={p.slug}
+                          className="a-btn a-btn-sm a-eye"
+                          title={p.status === "published" ? "Pasar a borrador (ocultar de la tienda)" : "Publicar en la tienda"}
+                          aria-label={p.status === "published" ? `Pasar ${p.name} a borrador` : `Publicar ${p.name}`}
+                        >
+                          <Icon name={p.status === "published" ? "eye" : "eyeOff"} size={16} />
+                        </button>
+                      )}{" "}
+                      {editor && (
+                        <button
+                          type="submit"
+                          form="toggle-carousel"
+                          name="slug"
+                          value={p.slug}
+                          className={`a-btn a-btn-sm a-eye a-star${p.homeCarousel ? " is-on" : ""}`}
+                          title={p.homeCarousel ? "Quitar del slideshow de inicio" : "Mostrar en el slideshow de inicio"}
+                          aria-label={p.homeCarousel ? `Quitar ${p.name} del slideshow de inicio` : `Mostrar ${p.name} en el slideshow de inicio`}
+                          aria-pressed={p.homeCarousel}
+                        >
+                          {p.homeCarousel ? "★" : "☆"}
+                        </button>
+                      )}{" "}
                       <Badge tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Badge> {p.tag === "unique" && <Badge tone="navy">Única</Badge>} {p.tag === "limited" && <Badge tone="navy">Limitada</Badge>}
                     </td>
                   </tr>
@@ -147,6 +175,9 @@ export default async function ProductsPage({ searchParams }: Props) {
           )}
         </ActionForm>
       )}
+      {/* The eye buttons point here with form="toggle-status", so they don't submit the bulk form. */}
+      {editor && <form id="toggle-status" action={toggleProductStatus} hidden />}
+      {editor && <form id="toggle-carousel" action={toggleHomeCarousel} hidden />}
     </>
   );
 }

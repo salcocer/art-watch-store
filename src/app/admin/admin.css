@@ -595,6 +595,12 @@ textarea:focus {
   font-size: 12px;
 }
 
+/* Eye button that publishes or hides a product, in the product list. */
+.a-eye {
+  padding: 4px 6px;
+  vertical-align: middle;
+}
+
 .a-btn-link {
   padding: 0;
   border: 0;
@@ -878,6 +884,48 @@ textarea:focus {
   display: flex;
   gap: 4px;
 }
+
+/* Star button: product shown in the home page carousel. */
+.a-star {
+  min-width: 30px;
+  line-height: 1;
+  font-size: 15px;
+}
+
+.a-star.is-on {
+  border-color: #e6b800;
+  color: #b38f00;
+  background: #fff8d6;
+}
+
+/* The five standard product photos. */
+.a-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.a-slot {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.a-slot-empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px dashed var(--a-line);
+  border-radius: 6px;
+  background: #fafafa;
+  color: #999;
+  font-size: 12px;
+}
+
+.a-photo-actions .a-field {
+  gap: 0;
+}
+
 
 /* ── Print (packing slips) ── */
 

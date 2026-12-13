@@ -50,7 +50,7 @@ export default async function ProductPage({ params }: Props) {
       <section className="pdp">
         <ProductGallery product={product} />
         <div className="pdp-info">
-          <BuyBox product={product} addOns={catalog.addOnsFor(product)} stockLine={stockLine} taxNote={pt.taxNote} />
+          <BuyBox product={product} addOns={[]} stockLine={stockLine} taxNote={pt.taxNote} />
 
           <Link href={localePath(lang, "/pages/contact")} className="help-card">
             <Icon name="question" size={22} />

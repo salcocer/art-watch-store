@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "nanudi-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "/home/edi-pc/Documents/nanudi/art-watch-store", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

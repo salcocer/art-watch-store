@@ -11,6 +11,7 @@ import type { Dict } from "@/i18n/es";
 import { money, type Art } from "@/lib/catalog";
 import { getCatalog, getHomepage } from "@/lib/catalog-server";
 import { mosaicTiles } from "@/lib/mosaic";
+import { shownThemes } from "@/lib/nav";
 
 // Drawn art for hero slides without a photo or a product.
 const HERO_ART: Art[] = [
@@ -28,9 +29,22 @@ export default async function Home() {
   const [{ lang, t }, catalog, home] = await Promise.all([getDict(), getCatalog(), getHomepage()]);
   const h = t.home;
   const p = (path: string) => localePath(lang, path);
+  // Published products ticked "Mostrar en el slideshow de inicio": by position, then most recently picked.
+  const picked = catalog.products
+    .filter((x) => x.homeCarousel)
+    .sort((a, b) => (a.homeCarouselPos ?? Infinity) - (b.homeCarouselPos ?? Infinity) || (b.homeCarouselAt ?? 0) - (a.homeCarouselAt ?? 0));
   const featured = catalog.find(home.featured) ?? catalog.products.find((x) => x.kind === "watch")!;
   const art = (slug: string) => (catalog.collection(slug) ?? catalog.collections[0]!).art;
-  const slides = home.hero.map((s, i) => {
+  // One slide per picked product, with its photo 1. With none picked, the slides from Marketing → Homepage.
+  const productSlides = picked.map((x) => ({
+    eyebrow: (x.theme && catalog.collection(x.theme)?.title[lang]) || "Nanudi",
+    title: x.name,
+    cta: lang === "es" ? "Descubrir" : "Discover",
+    href: p(`/products/${x.slug}`),
+    image: x.heroPhoto ?? x.photos?.[0],
+    art: x.art,
+  }));
+  const slides = productSlides.length ? productSlides : home.hero.map((s, i) => {
     const product = s.product ? catalog.find(s.product) : undefined;
     return {
       eyebrow: s.eyebrow[lang],
@@ -51,7 +65,7 @@ export default async function Home() {
           <SectionHead title={h.collections.title} sub={h.collections.sub} />
         </div>
         <Carousel per={4.4} label={h.collections.title} className="page-pad-left">
-          {["all", ...catalog.themes].map((slug) => {
+          {["all", ...shownThemes(catalog)].map((slug) => {
             const c = catalog.collection(slug);
             if (!c) return null;
             return (
@@ -80,7 +94,7 @@ export default async function Home() {
 
       <section className="cards3">
         {h.cards.map((card, i) => {
-          const cardArt = art(i === 0 ? "unique-pieces" : i === 1 ? "limited-edition" : "shojo");
+          const cardArt = art(i === 0 ? "unique-pieces" : i === 1 ? "limited-edition" : "nature");
           return (
             <Link key={card.title} href={p(card.href)} className={`card3${i === 2 ? " card3-dark" : ""}`}>
               <Media slot="card" art={cardArt} alt="" id={`card3-${i}`} sizes="(max-width: 760px) 100vw, 33vw" />

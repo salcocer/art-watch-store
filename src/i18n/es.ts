@@ -115,7 +115,7 @@ export const es = {
 
   home: {
     hero: [
-      { eyebrow: "Edición limitada", title: "Raijin", cta: "Descubrir", href: "/products/raijin" },
+      { eyebrow: "Colección Anime", title: "Satori", cta: "Descubrir", href: "/products/satori" },
       { eyebrow: "Temporada de regalos", title: "Hasta un 20% de descuento", cta: "Descubrir", href: "/collections/gifts" },
       { eyebrow: "A medida", title: "Tu anime, pintado a mano", cta: "Empezar", href: "/pages/bespoke" },
     ],
@@ -160,7 +160,7 @@ export const es = {
     all: "Todos los relojes",
     unique: "Piezas únicas",
     limited: "Edición limitada",
-    shonen: "Shōnen",
+    anime: "Anime",
     storage: "Estuches",
     straps: "Correas",
     bespoke: "Diseña tu reloj",

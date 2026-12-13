@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [{ lang, t }, catalog, store] = await Promise.all([getDict(), getCatalog(), getStoreSettings()]);
   return (
     <html lang={lang} className={montserrat.variable}>
-      <body>
+      <body suppressHydrationWarning>
         <I18nProvider lang={lang} ui={t.ui}>
           <CatalogProvider data={catalog.data} settings={store}>
             <Header nav={buildNav(catalog, t, lang)} />
