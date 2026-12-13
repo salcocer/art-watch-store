@@ -3199,6 +3199,7 @@ button {
 
 .policy p {
   margin-bottom: 12px;
+  white-space: pre-line;
   color: #444;
   font-size: 15px;
   line-height: 1.55;

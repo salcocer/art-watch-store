@@ -56,6 +56,7 @@ export function Footer({ t, lang, store: STORE }: { t: Dict; lang: Locale; store
             <li><Link href={p("/policies/refund-policy")}>{f.links.refund}</Link></li>
             <li><Link href={p("/policies/terms-of-service")}>{f.links.terms}</Link></li>
             <li><Link href={p("/policies/privacy-policy")}>{f.links.privacy}</Link></li>
+            <li><Link href={p("/policies/legal-notice")}>{f.links.legalNotice}</Link></li>
           </ul>
         </nav>
         <div>

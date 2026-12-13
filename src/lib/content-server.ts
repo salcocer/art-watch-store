@@ -57,6 +57,10 @@ const loadPolicies = unstable_cache(
   { tags: [CONTENT_TAG] },
 );
 
+export async function getPolicies() {
+  return loadPolicies();
+}
+
 export async function findPolicy(slug: string) {
   return (await loadPolicies()).find((p) => p.slug === slug);
 }

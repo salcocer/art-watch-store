@@ -19,3 +19,6 @@ next-env.d.ts
 .data/
 # Photos uploaded in the admin panel during local development
 public/uploads/
+
+# Editor swap files
+*.swp

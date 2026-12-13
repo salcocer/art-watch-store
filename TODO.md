@@ -38,6 +38,7 @@ Everything still open before and after launch, in order. How-to details: [docs/a
 - [ ] **Product photos.** Replace the mockups with photos of the real watches (Productos → Fotos; the production board's finished-watch photo can be reused). The base watch photos in `assets/mockups/` are other sellers' listing photos: fine for mockups, not as product photos.
 - [ ] **Placeholders**: every product name, price and stock number; WhatsApp number and social links (Ajustes → Tienda); bespoke gallery examples; the promises on the site (2-year warranty, 24-hour test, free battery, support hours). Keep only what you actually offer.
 - [ ] **Legal pages** (Contenido → Páginas legales) are templates: have them reviewed.
+- [ ] **Aviso legal** (`/policies/legal-notice`, required by the LSSI): fill in the bracketed owner name, NIF and address in Contenido → Páginas legales.
 - [ ] **Newsletter discount**: the site promises 10% to subscribers. Create the code in Marketing → Códigos de descuento, or remove the promise.
 - [ ] **Materials**: add base watches, straps and boxes in Stock y materiales and link them to products, so they're deducted on each sale.
 - [ ] **Production stages**: adjust the board's columns to how you actually work (Ajustes → Tienda).
@@ -45,7 +46,6 @@ Everything still open before and after launch, in order. How-to details: [docs/a
 ## 5. Not built yet (later)
 
 - [ ] **Automated tests.** There are none. Priorities: the webhook (duplicate and out-of-order events), stock holds under concurrent checkouts, refunds, and the commission payment flow.
-- [ ] **Rate limiting** on the public endpoints (`/api/contact`, `/api/newsletter`, `/api/checkout`, `/api/track`). Only a hidden spam field protects the forms today.
 - [ ] **Shipping labels**: connect a shipping service (Packlink, Sendcloud or Correos) once you choose a carrier. Tracking numbers and links already work.
 - [ ] **Invoices**: issue them from Stripe or your accounting software. Building them into the panel would bring in Spain's Verifactu rules.
 - [ ] **Commission refunds**: the order page refunds the deposit payment; refund a balance payment from the Stripe Dashboard (it's a separate payment).

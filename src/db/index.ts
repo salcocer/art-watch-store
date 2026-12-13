@@ -24,6 +24,9 @@ async function connect(): Promise<DB> {
     const client = postgres(url, { max: 5, prepare: false });
     return drizzlePostgres(client, { schema, casing: "snake_case" });
   }
+  // The embedded database is for this computer only: on Vercel its files would
+  // be lost (or can't be written at all), so say clearly what's missing.
+  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set. Add it in Vercel → Settings → Environment Variables and redeploy.");
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { subscribers } from "@/db/schema";
 import { parseBody } from "@/lib/http";
+import { rateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { newsletterRequest } from "@/lib/schemas";
 
 // Newsletter sign-ups, saved with the date of consent (Admin → Marketing → Newsletter).
@@ -10,6 +11,7 @@ export async function POST(request: Request) {
   const parsed = await parseBody(request, newsletterRequest);
   if ("response" in parsed) return parsed.response;
   const { email, lang, source } = parsed.data;
+  if (await rateLimited(request, "newsletter")) return tooManyRequests(lang);
   const db = await getDb();
   const address = email.toLowerCase();
   const [existing] = await db.select().from(subscribers).where(eq(subscribers.email, address));

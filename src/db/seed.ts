@@ -9,6 +9,9 @@ import { SEED_COLLECTIONS, SEED_PRODUCTS } from "./seed-data/catalog";
 
 // Fills empty tables with the store's starting content. Tables that already
 // have rows are left alone, so edits made in the admin panel are never undone.
+// Migrations run before this, so a migration that adds rows to one of these
+// tables must only do it when the table already has rows (WHERE EXISTS ...), and
+// the row must also be added here. Otherwise a new database skips the seed.
 
 const cents = (euros: number) => Math.round(euros * 100);
 
@@ -36,6 +39,7 @@ export async function seed(db: DB) {
           // Five photos fill the five standard slots, in order.
           photos: (p.photos ?? []).map((url, i) => (p.photos?.length === PHOTO_SLOTS.length ? { url, slot: PHOTO_SLOTS[i]!.key } : { url })),
           art: p.art,
+          status: p.draft ? ("draft" as const) : undefined,
           baseModel: p.description.es.includes("correa de piel") ? "leather" : p.description.es.includes("brazalete de acero") ? "steel" : null,
           sort: i,
         })),

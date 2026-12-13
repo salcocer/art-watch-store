@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { adminSessions, loginAttempts, orders, products, settings, stockReservations, webhookEvents } from "@/db/schema";
+import { adminSessions, loginAttempts, orders, products, rateLimits, settings, stockReservations, webhookEvents } from "@/db/schema";
 import { notify } from "@/lib/admin/notify";
 import { eur, orderNumber } from "@/lib/admin/format";
 import { euDistanceSales } from "@/lib/admin/metrics";
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
   // 5. Housekeeping.
   await db.delete(loginAttempts).where(lt(loginAttempts.createdAt, new Date(Date.now() - 30 * 86400000)));
   await db.delete(adminSessions).where(lt(adminSessions.expiresAt, now));
+  await db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(Date.now() - 86400000)));
   await db.delete(webhookEvents).where(and(isNotNull(webhookEvents.processedAt), lt(webhookEvents.receivedAt, new Date(Date.now() - 90 * 86400000))));
 
   return NextResponse.json({ ok: true, ...report });

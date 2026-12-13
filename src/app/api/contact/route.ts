@@ -5,6 +5,7 @@ import { notify } from "@/lib/admin/notify";
 import { createCommission } from "@/lib/commissions";
 import { parseBody } from "@/lib/http";
 import { mailEnabled, sendToShop } from "@/lib/mail";
+import { rateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { contactRequest } from "@/lib/schemas";
 
 // The contact and bespoke forms. Saves the message (Admin → Mensajes, or
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
   const parsed = await parseBody(request, contactRequest);
   if ("response" in parsed) return parsed.response;
   const f = parsed.data;
+  if (await rateLimited(request, "contact")) return tooManyRequests(f.lang);
   const db = await getDb();
 
   // Bots fill the hidden field: accept quietly, keep it out of the inbox.

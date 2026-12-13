@@ -195,6 +195,7 @@ export const en: Dict = {
       refund: "Return and Refund Policy",
       terms: "Terms of Service",
       privacy: "Privacy Policy",
+      legalNotice: "Legal Notice",
     },
     country: "Spain",
     disclaimer: "Nanudi is an independent studio. Base watches and their brands belong to their makers, who don't sponsor or endorse Nanudi.",

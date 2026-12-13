@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getStoreSettings } from "@/lib/catalog-server";
 import { siteUrl } from "@/lib/env";
 import { jsonError, OFFLINE_MESSAGE, parseBody } from "@/lib/http";
+import { rateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { checkoutRequest, type CheckoutResponse } from "@/lib/schemas";
 import { createCheckoutSession, getStripe, reserveCart } from "@/lib/stripe";
 
@@ -11,6 +12,7 @@ export async function POST(request: Request) {
   const parsed = await parseBody(request, checkoutRequest);
   if ("response" in parsed) return parsed.response;
   const { items, lang, cartToken } = parsed.data;
+  if (await rateLimited(request, "checkout")) return tooManyRequests(lang);
 
   const stripe = getStripe();
   if (!stripe) return jsonError(OFFLINE_MESSAGE[lang], 503);

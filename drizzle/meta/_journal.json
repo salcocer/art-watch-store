@@ -57,6 +57,20 @@
       "when": 1797198000000,
       "tag": "0007_product_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797197301154,
+      "tag": "0008_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797197301667,
+      "tag": "0009_legal_notice",
+      "breakpoints": true
     }
   ]
 }

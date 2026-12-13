@@ -23,6 +23,8 @@ export interface SeedProduct {
   description: L;
   photos?: string[];
   art: ArtJson;
+  /** Starts hidden from the shop until it's published in the admin panel. */
+  draft?: boolean;
 }
 
 export interface SeedCollection {
@@ -200,6 +202,21 @@ export const SEED_PRODUCTS: SeedProduct[] = [
     },
     photos: photos("yuyake"),
     art: { pattern: "cosmos", colors: ["#ffc59e", "#d9705a", "#3b3550"], finish: "steel" },
+  },
+  {
+    slug: "aozora",
+    name: "Aozora",
+    kind: "watch",
+    theme: "nature",
+    price: 129,
+    tagline: { es: "Un cielo despejado en la muñeca", en: "A clear sky on your wrist" },
+    description: {
+      es: `Un cielo turquesa y nubes blancas que suben desde las 6, sin números: solo las agujas y NANUDI. Para quien siempre mira hacia arriba. ${STEEL.es}`,
+      en: `A turquoise sky and white clouds rising from 6 o'clock, with no numerals: just the hands and NANUDI. For anyone who always looks up. ${STEEL.en}`,
+    },
+    photos: ["1-banner", "5", "4", "2", "3"].map((f) => `/images/products/aozora/${f}.jpg`),
+    art: { pattern: "waves", colors: ["#ffffff", "#2bb3c0", "#0f6e7a"], finish: "steel" },
+    draft: true,
   },
   {
     slug: "strap-nylon-black",

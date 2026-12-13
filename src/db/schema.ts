@@ -70,6 +70,13 @@ export const loginAttempts = pgTable(
   (t) => [index().on(t.email, t.createdAt), index().on(t.ip, t.createdAt)],
 );
 
+/** Requests per address to the public forms and checkout, counted in fixed windows (src/lib/rate-limit.ts). */
+export const rateLimits = pgTable("rate_limits", {
+  key: text().primaryKey(),
+  windowStart: now(),
+  hits: integer().notNull().default(1),
+});
+
 export const auditLog = pgTable(
   "audit_log",
   {

@@ -195,6 +195,7 @@ export const es = {
       refund: "Devoluciones y reembolsos",
       terms: "Términos del servicio",
       privacy: "Privacidad",
+      legalNotice: "Aviso legal",
     },
     country: "España",
     disclaimer: "Nanudi es un taller independiente. Los relojes base y sus marcas pertenecen a sus fabricantes, que no patrocinan ni avalan a Nanudi.",
