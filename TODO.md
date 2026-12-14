@@ -45,7 +45,7 @@ Changes nothing visible: the website stays on Shopify and the email at hostedema
 
 - [ ] **Claude** (after 2): `npx wrangler email sending enable nanudi.com`. Cloudflare adds its sending records (SPF/return path on `cf-bounce.nanudi.com`, DKIM); the hostedemail inbox is unaffected.
 - [ ] **You:** make sure **`team@nanudi.com`** exists as a mailbox or alias at hostedemail.com, or every form and customer reply bounces.
-- [ ] **Decide the sender** (`CONTACT_FROM` in `wrangler.jsonc`): `Nanudi <hola@nanudi.com>` or `Nanudi <team@nanudi.com>`. Whichever it is should also be a real inbox, since some customers reply to it directly.
+- [x] **Sender:** `Nanudi <team@nanudi.com>` (`CONTACT_FROM` in `wrangler.jsonc`), the same address as the shop's inbox, so customers who reply to it directly reach the team.
 - [ ] **You (optional):** verify the team's own inboxes as destination addresses in Email Service: emails to them are then free and outside the daily limit.
 - [ ] **Claude:** deploy and send each email once on the workers.dev site: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
 - [ ] **Claude:** check deliverability with a mail tester (SPF, DKIM and DMARC pass), then **You:** after two weeks of clean DMARC reports, tighten `_dmarc` to `v=DMARC1; p=quarantine; rua=mailto:…`.

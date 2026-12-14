@@ -32,7 +32,7 @@
     // The shop's inbox: contact and bespoke forms, and where customers' replies go.
     "CONTACT_TO": "team@nanudi.com",
     // The sender of every email the site sends.
-    "CONTACT_FROM": "Nanudi <hola@nanudi.com>"
+    "CONTACT_FROM": "Nanudi <team@nanudi.com>"
   },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },
