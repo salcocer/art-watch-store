@@ -88,13 +88,15 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
 
   | Variable | Build variables | Runtime (Settings → Variables and Secrets) |
   |---|---|---|
-  | `NEXT_PUBLIC_SITE_URL` = `https://nanudi.com` | ✅ (built into the pages) | ✅ |
-  | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | ✅ | ✅ |
+  | `NEXT_PUBLIC_SITE_URL` = `https://nanudi.alealcocer08.workers.dev` until launch, then `https://nanudi.com` | ✅ (built into the pages) | ✅ |
+  | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_test_…` until Stripe live mode) | ✅ | ✅ |
   | `UPLOADS_PUBLIC_URL` = `https://files.nanudi.com` | | ✅ |
   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (secrets) | | ✅ |
   | `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN`, `CRON_SECRET` (secrets) | | ✅ |
 
   Secrets can also be set from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
+
+  **Set the build variables before the first push after connecting the repository.** Without them the build still succeeds and deploys, but the payment form doesn't load and links point to `localhost`.
 - [ ] **D3. Custom domain:** Worker → Settings → Domains & Routes → add `nanudi.com`, and `www.nanudi.com` redirecting to it with a redirect rule.
 - [ ] **D4. Stripe webhook:** `https://nanudi.com/api/stripe/webhook`, with the live-mode steps in GO_LIVE.md section 4.
 - [ ] **D5. First account:** open `/admin`, create the owner with the setup token, set up two-factor, invite the team.
