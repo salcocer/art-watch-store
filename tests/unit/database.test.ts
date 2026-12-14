@@ -55,6 +55,34 @@ describe("database setup", () => {
     expect(legal?.title).toEqual(POLICIES.find((p) => p.slug === "legal-notice")!.title);
   });
 
+  it("applies later migrations to a database that already had the earlier ones", async () => {
+    // A database migrated up to 0007 (like every local database before 0008 existed).
+    const { client, db } = await testDb(8);
+    await seed(db);
+    await migrateRest(db);
+
+    const tables = await client.query<{ name: string }>(`SELECT to_regclass('rate_limits')::text AS name`);
+    expect(tables.rows[0]?.name).toBe("rate_limits");
+    expect(await db.select().from(pages).where(eq(pages.slug, "legal-notice"))).toHaveLength(1);
+  });
+
+  it("re-runs 0008 and 0009 harmlessly on databases that applied them under their old timestamps", async () => {
+    // New databases made before the fix recorded 0008/0009 with times older than 0007's.
+    const { client, db } = await testDb();
+    await seed(db);
+    await client.query(`UPDATE drizzle.__drizzle_migrations SET created_at = created_at - 3600000 WHERE id IN (SELECT id FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 2)`);
+    await migrateRest(db);
+    expect(await db.select().from(pages).where(eq(pages.slug, "legal-notice"))).toHaveLength(1);
+  });
+
+  it("orders migrations by time, as drizzle applies them", () => {
+    // Drizzle skips a migration whose timestamp is older than the last one applied,
+    // so a hand-written or edited "when" must never go backwards.
+    const journal = JSON.parse(readFileSync(path.join(MIGRATIONS, "meta", "_journal.json"), "utf8")) as { entries: { tag: string; when: number }[] };
+    const backwards = journal.entries.filter((e, i) => i > 0 && e.when <= journal.entries[i - 1]!.when).map((e) => e.tag);
+    expect(backwards).toEqual([]);
+  });
+
   it("lists every migration file in the journal", () => {
     const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).map((f) => f.replace(/\.sql$/, "")).sort();
     const journal = JSON.parse(readFileSync(path.join(MIGRATIONS, "meta", "_journal.json"), "utf8")) as { entries: { tag: string }[] };
