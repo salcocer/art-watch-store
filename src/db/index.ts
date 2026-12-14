@@ -30,7 +30,8 @@ async function connect(): Promise<DB> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const dir = path.join(process.cwd(), ".data", "pglite");
+  // PGLITE_DIR lets the test runner (scripts/test-server.mjs) start from an empty database.
+  const dir = process.env.PGLITE_DIR || path.join(process.cwd(), ".data", "pglite");
   mkdirSync(dir, { recursive: true });
   const client = new PGlite(dir);
   const db = drizzle(client, { schema, casing: "snake_case" });
