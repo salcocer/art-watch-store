@@ -25,6 +25,15 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   // Resizes uploads and optimises next/image.
   "images": { "binding": "IMAGES" },
+  // Email (src/lib/mail.ts), from an address on nanudi.com once it's onboarded in
+  // Cloudflare → Email Service → Email Sending.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    // The shop's inbox: contact and bespoke forms, and where customers' replies go.
+    "CONTACT_TO": "team@nanudi.com",
+    // The sender of every email the site sends.
+    "CONTACT_FROM": "Nanudi <hola@nanudi.com>"
+  },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },
   "observability": { "enabled": true },

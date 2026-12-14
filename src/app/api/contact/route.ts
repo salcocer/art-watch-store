@@ -4,7 +4,7 @@ import { messages, subscribers } from "@/db/schema";
 import { notify } from "@/lib/admin/notify";
 import { createCommission } from "@/lib/commissions";
 import { parseBody } from "@/lib/http";
-import { mailEnabled, sendToShop } from "@/lib/mail";
+import { sendToShop } from "@/lib/mail";
 import { rateLimited, tooManyRequests } from "@/lib/rate-limit";
 import { contactRequest } from "@/lib/schemas";
 
@@ -32,12 +32,11 @@ export async function POST(request: Request) {
     await notify("message", `Mensaje de ${f.name}`, f.message.slice(0, 300), `/admin/inbox/${m!.id}`);
   }
 
-  if (mailEnabled()) {
-    const subject = f.kind === "bespoke" ? `Encargo a medida: ${f.name}` : `Contacto: ${f.name}`;
-    const text = [`Nombre: ${f.name}`, `Email: ${f.email}`, f.phone && `Teléfono: ${f.phone}`, f.baseModel && `Reloj base: ${f.baseModel}`, "", f.message]
-      .filter((line) => line !== undefined)
-      .join("\n");
-    await sendToShop(subject, text, f.email).catch((error) => console.error("contact email failed", error));
-  }
+  // Also by email to the shop's inbox (replying answers the customer).
+  const subject = f.kind === "bespoke" ? `Encargo a medida: ${f.name}` : `Contacto: ${f.name}`;
+  const text = [`Nombre: ${f.name}`, `Email: ${f.email}`, f.phone && `Teléfono: ${f.phone}`, f.baseModel && `Reloj base: ${f.baseModel}`, "", f.message]
+    .filter((line) => line !== undefined)
+    .join("\n");
+  await sendToShop(subject, text, f.email).catch((error) => console.error("contact email failed", error));
   return NextResponse.json({ ok: true });
 }

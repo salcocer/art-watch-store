@@ -107,7 +107,7 @@ export async function ship(_: ActionResult, form: FormData): Promise<ActionResul
     },
   );
   if (sent) await orderEvent(id, "email", "Email con el seguimiento enviado al cliente", admin.id);
-  return done(id, sent ? "Enviado. El cliente ha recibido el seguimiento." : "Marcado como enviado. (El email no se ha enviado: falta configurar Resend o el email del cliente.)");
+  return done(id, sent ? "Enviado. El cliente ha recibido el seguimiento." : "Marcado como enviado. (El email no se ha enviado: revisa Ajustes → Sistema o el email del cliente.)");
 }
 
 export async function markDelivered(_: ActionResult, form: FormData): Promise<ActionResult> {

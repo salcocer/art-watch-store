@@ -13,7 +13,7 @@ The site runs before any keys are set up: the cart works, checkout says it opens
 | Website and backend | Next.js 16 (App Router), React 19 | `src/app` | Pages, plus API routes that act as the backend |
 | Languages | `[lang]` route + `src/proxy.ts` | `src/i18n` | Spanish at `/`, English at `/en`; all text lives in `es.ts` and `en.ts` |
 | Payments | Stripe Checkout and webhooks | `src/lib/stripe.ts` | Stripe's hosted payment page in the shopper's language, and a webhook that confirms paid orders |
-| Forms | Resend (optional) | `src/lib/mail.ts` | Contact, bespoke and newsletter forms email you |
+| Email | Cloudflare Email Service | `src/lib/mail.ts` | Forms, order alerts and customer updates |
 | Database | Cloudflare D1 (SQLite) + Drizzle | `src/db/` | Products, collections, orders, stock, commissions, content; edited in `/admin` |
 | Cart | `useSyncExternalStore` + `localStorage` | `src/lib/cart.ts` | Lives in the browser, survives reloads; also remembers recently viewed products |
 | Hosting | Cloudflare Workers | OpenNext | Runs the site and its API routes ([CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md)) |
@@ -90,9 +90,8 @@ If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` s
 | `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN` | Admin panel | Encrypts two-factor secrets; creates the first owner account |
 | `UPLOADS_PUBLIC_URL` | Admin panel | Public address of the R2 bucket with uploaded photos (`https://files.nanudi.com`) |
 | `CRON_SECRET` | Daily job | Protects `/api/cron/daily` |
-| `RESEND_API_KEY` | Form routes | Optional. Turns on the contact, bespoke and newsletter forms |
-| `CONTACT_TO` | Form routes | The inbox that receives form messages |
-| `CONTACT_FROM` | Form routes | Sender address on a domain verified in Resend |
+| `CONTACT_TO` | Forms, replies | The shop's inbox: `team@nanudi.com` (`wrangler.jsonc` → `vars`) |
+| `CONTACT_FROM` | Every email | The sender, on nanudi.com (set in `wrangler.jsonc` → `vars`, like `CONTACT_TO`) |
 
 Git ignores every `.env*` file except `.env.example`. `src/lib/stripe.ts` and `src/lib/mail.ts` import `server-only`, so the build fails if browser code ever imports them.
 

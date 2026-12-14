@@ -94,7 +94,7 @@ Use any future expiry date, any CVC and any postcode. Klarna, PayPal and Bizum o
 **Later**
 
 - [x] An order list of your own: the admin panel (`/admin`, [docs/admin.md](docs/admin.md)).
-- [ ] Production database, R2 storage and Resend for the admin panel ([docs/admin.md](docs/admin.md#deploy-cloudflare)).
+- [ ] Production database, R2 storage and Email Service for the admin panel ([docs/admin.md](docs/admin.md#deploy-cloudflare)).
 - [x] Stock: lowered on payment, and held during checkout so a one-of-a-kind watch can't sell twice.
 - [x] Bespoke commissions: quote, deposit, sketch approval and balance through the customer's private page (Admin → Encargos).
 - [ ] Business buyers. Turning on VAT number collection (`tax_id_collection`) lets EU businesses get the reverse charge and a proper invoice.

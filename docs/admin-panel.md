@@ -215,7 +215,7 @@ New request → Quote sent → Deposit paid → Sketch sent → Sketch approved 
 
 **What it does**
 - Messages from the contact form are saved (as well as emailed), with status: new, answered, closed.
-- Reply from the panel (sent by email through Resend, which the site already uses), with the reply kept on the message.
+- Reply from the panel (sent by email through Cloudflare Email Service, which the site already uses), with the reply kept on the message.
 - If the sender has orders, they're linked.
 - Saved replies for frequent questions (shipping times, care, returns), in both languages.
 - Spam filtering and a rate limit on the form.
@@ -322,7 +322,7 @@ Traffic numbers can come from a privacy-friendly analytics tool (for example Clo
 **System health**
 - Stripe mode (test or live) and account, shown clearly so nobody mistakes test orders for real ones.
 - **Webhook status:** time of the last event received and any failed deliveries. If orders stop arriving here, this is the first thing to check.
-- Email sending status (Resend).
+- Email sending status (Cloudflare Email Service).
 - Backups of the database, and when the last one ran.
 
 ---

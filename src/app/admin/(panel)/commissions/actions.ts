@@ -94,7 +94,7 @@ export async function messageCustomer(_: ActionResult, form: FormData): Promise<
   await db.insert(commissionMessages).values({ commissionId: id, from: "shop", authorId: admin.id, body });
   const sent = await emailCustomer(c, { es: "Mensaje sobre tu encargo", en: "A message about your commission" }, { es: body, en: body }).catch(() => false);
   refresh(id);
-  return { ok: sent ? "Mensaje enviado." : "Mensaje guardado (sin email: configura Resend)." };
+  return { ok: sent ? "Mensaje enviado." : "Mensaje guardado (sin email: revisa Ajustes → Sistema)." };
 }
 
 export async function updateCommission(_: ActionResult, form: FormData): Promise<ActionResult> {

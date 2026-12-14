@@ -28,7 +28,7 @@ Related: [GO_LIVE.md](GO_LIVE.md) (launch checklist) · [docs/stripe.md](docs/st
 
 ## 1. Overview
 
-Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. It runs on **Cloudflare Workers** (through the OpenNext adapter). Data lives in **Cloudflare D1** (SQLite). Stripe takes payments, Resend sends email, and R2 stores photos uploaded in the admin panel.
+Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. It runs on **Cloudflare Workers** (through the OpenNext adapter). Data lives in **Cloudflare D1** (SQLite). Stripe takes payments, Cloudflare Email Service sends email, and R2 stores photos uploaded in the admin panel.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
   blob[("R2<br/>uploaded photos")]
   images["Images binding<br/>resizing"]
   stripe["Stripe<br/>payments · tax · receipts"]
-  resend["Resend<br/>email"]
+  mail["Email Service<br/>EMAIL binding"]
 
   shopper --> proxy --> pages
   team --> proxy
@@ -63,8 +63,8 @@ flowchart LR
   stripe -- "webhook: paid, expired, refunded…" --> api
   api --> images --> blob
   shopper -. "photos (files.nanudi.com)" .-> blob
-  actions --> resend
-  api --> resend
+  actions --> mail
+  api --> mail
   cron -- "GET /api/cron/daily" --> api
 ```
 
@@ -88,7 +88,7 @@ What stays where:
 | Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite), through [Drizzle ORM](https://orm.drizzle.team) | A local copy in `.wrangler/` for development and tests |
 | Validation | [Zod](https://zod.dev) | Every API body (`src/lib/schemas.ts`) |
 | Payments | [Stripe](https://stripe.com): Checkout Sessions with the embedded form, Stripe Tax, promotion codes | `stripe` 23, `@stripe/react-stripe-js` 8 |
-| Email | [Resend](https://resend.com) HTTP API | `src/lib/mail.ts` |
+| Email | [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) (`EMAIL` binding) | `src/lib/mail.ts`; 3,000 emails a month included in Workers Paid |
 | Files | [Cloudflare R2](https://developers.cloudflare.com/r2/), resized by the [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) | |
 | Hosting | [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [OpenNext](https://opennext.js.org/cloudflare); D1, R2, Durable Objects, Cron Triggers | Workers Paid plan ($5/month); setup in [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) |
 | Tests | [Vitest](https://vitest.dev) (unit, smoke), [Playwright](https://playwright.dev) (browser) | [docs/testing.md](docs/testing.md) |
@@ -501,7 +501,7 @@ What each area does and why: [docs/admin-panel.md](docs/admin-panel.md). Every c
 
 ## 9. Email and notifications
 
-All email goes through Resend (`src/lib/mail.ts`). Without `RESEND_API_KEY` the forms say they're offline, and other emails are only logged.
+All email goes through **Cloudflare Email Service**: the `EMAIL` binding in `wrangler.jsonc`, sending from an address on nanudi.com once the domain is onboarded (Email Service → Email Sending, which needs nanudi.com's DNS on Cloudflare). The sender (`CONTACT_FROM`, `Nanudi <hola@nanudi.com>`) and the shop's inbox (`CONTACT_TO`, `team@nanudi.com`) are plain variables in `wrangler.jsonc`; customers' replies go to the shop's inbox. Locally the binding only simulates sending: the email appears in the terminal. Without the binding or a sender, emails are only logged (`src/lib/mail.ts`).
 
 | Email | To | Sent when |
 |---|---|---|
@@ -565,9 +565,8 @@ Locally in `.env.local` (copy `.env.example`); in production in Cloudflare → W
 | `ADMIN_SETUP_TOKEN` | Creating the first owner | any 16+ chars | 16+ random chars |
 | `CRON_SECRET` | Daily job | any | random (the Cron Trigger sends it) |
 | `UPLOADS_PUBLIC_URL` | Address of uploaded photos | empty (served at `/files/…`) | `https://files.nanudi.com` |
-| `RESEND_API_KEY` | Email | optional | required |
-| `CONTACT_TO` | Where form messages go | your inbox | the shop's inbox |
-| `CONTACT_FROM` | Sender | empty (Resend test sender) | an address on the verified domain |
+| `CONTACT_TO` | The shop's inbox (forms, customers' replies) | `wrangler.jsonc` → `vars` | `team@nanudi.com` |
+| `CONTACT_FROM` | Sender of every email | `wrangler.jsonc` → `vars` | `Nanudi <hola@nanudi.com>` |
 
 Generate a random value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 
@@ -589,7 +588,7 @@ Generate a random value: `node -e "console.log(require('crypto').randomBytes(32)
    stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created --forward-to localhost:3000/api/stripe/webhook
    ```
    Restart `npm run dev`, then pay with `4242 4242 4242 4242` (any future date, any CVC). The order appears in Admin → Pedidos.
-6. **Email (optional):** a Resend API key in `RESEND_API_KEY` and your address in `CONTACT_TO`.
+6. **Email:** nothing to set: `npm run dev` simulates sending and prints each email in the terminal.
 
 Useful commands:
 
@@ -609,7 +608,7 @@ Useful commands:
 
 ## 15. Setup: production
 
-Production runs on **Cloudflare Workers** with D1, R2, the Images binding and Resend. The step-by-step guide with commands is [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md); the full launch checklist is [GO_LIVE.md](GO_LIVE.md). In short:
+Production runs on **Cloudflare Workers** with D1, R2, the Images binding and Email Service. The step-by-step guide with commands is [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md); the full launch checklist is [GO_LIVE.md](GO_LIVE.md). In short:
 
 ```mermaid
 flowchart TD
@@ -644,7 +643,7 @@ GitHub Actions runs all three on every push: the site tests against the built Wo
 | Paid but no order in the panel | Stripe → Developers → Webhooks → the endpoint's recent deliveries; `webhook_events.error` in the database; is `STRIPE_WEBHOOK_SECRET` the endpoint's secret? |
 | VAT shows €0 | Stripe → Tax → Registrations ([docs/stripe.md](docs/stripe.md)) |
 | Apple Pay / Google Pay missing | Stripe → Settings → Payment method domains |
-| Forms say "offline" | `RESEND_API_KEY` / `CONTACT_TO` not set |
+| No emails arrive | Ajustes → Sistema → Email; nanudi.com onboarded in Email Service → Email Sending; Cloudflare → Email Service → activity log |
 | Uploaded photo doesn't show on the shop | The `UPLOADS` binding and bucket; `UPLOADS_PUBLIC_URL` matches the bucket's custom domain, and `images.remotePatterns` in `next.config.ts` allows it |
 | Pages fail with a database error | The `DB` binding in `wrangler.jsonc`; were the migrations applied (`npm run db:migrate:remote`)? Cloudflare → D1 → nanudi-db → Metrics |
 | An admin change doesn't show on the shop | The save action must call `revalidateTag` for `catalog` or `content` |

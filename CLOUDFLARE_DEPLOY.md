@@ -54,7 +54,7 @@ On "Alealcocer08@gmail.com's Account" (`npx wrangler whoami` shows which account
   - [ ] Once A2 is done: R2 → `nanudi-uploads` → Settings → Public access → **Custom domain** → `files.nanudi.com`, then set `UPLOADS_PUBLIC_URL=https://files.nanudi.com` (D2). Until then the site serves photos itself at `/files/…`. Don't use the `r2.dev` address in production: it's rate-limited.
 - [x] **A5. R2 bucket for the page cache:** `nanudi-next-cache`.
 - [x] **A6. D1 database for cache tags:** `nanudi-next-tags`.
-- [ ] **A7. Resend.** Verify `nanudi.com` and create an API key. With the domain on Cloudflare, Resend can add its DNS records for you.
+- [ ] **A7. Email Sending.** After A2: `npx wrangler email sending enable nanudi.com` (or Email Service → Email Sending → Onboard Domain). Cloudflare adds its records on `cf-bounce.nanudi.com`; the hostedemail inbox is unaffected.
 
 ## Part B: Code changes ✅
 
@@ -92,7 +92,6 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
   | `UPLOADS_PUBLIC_URL` = `https://files.nanudi.com` | | ✅ |
   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (secrets) | | ✅ |
   | `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN`, `CRON_SECRET` (secrets) | | ✅ |
-  | `RESEND_API_KEY` (secret), `CONTACT_TO`, `CONTACT_FROM` | | ✅ |
 
   Secrets can also be set from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
 - [ ] **D3. Custom domain:** Worker → Settings → Domains & Routes → add `nanudi.com`, and `www.nanudi.com` redirecting to it with a redirect rule.

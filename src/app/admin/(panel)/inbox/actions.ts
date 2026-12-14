@@ -26,7 +26,7 @@ export async function reply(_: ActionResult, form: FormData): Promise<ActionResu
   await db.update(messages).set({ status: "answered", updatedAt: new Date() }).where(eq(messages.id, id));
   revalidatePath(`/admin/inbox/${id}`);
   revalidatePath("/admin/inbox");
-  return { ok: sent ? "Respuesta enviada." : "Respuesta guardada, pero no se ha enviado el email (configura Resend)." };
+  return { ok: sent ? "Respuesta enviada." : "Respuesta guardada, pero no se ha enviado el email (revisa Ajustes → Sistema)." };
 }
 
 export async function setMessageStatus(form: FormData) {

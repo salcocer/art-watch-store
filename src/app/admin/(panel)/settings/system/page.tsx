@@ -7,7 +7,7 @@ import { webhookEvents } from "@/db/schema";
 import { requirePermission } from "@/lib/admin/dal";
 import { ago, dateTime } from "@/lib/admin/format";
 import { lastWebhook } from "@/lib/admin/metrics";
-import { mailConfigured } from "@/lib/mail";
+import { mailStatus } from "@/lib/mail";
 import { getStripe } from "@/lib/stripe";
 import { SettingsTabs } from "../tabs";
 
@@ -34,6 +34,7 @@ export default async function SystemPage() {
   const db = await getDb();
   const failures = await db.select().from(webhookEvents).where(isNotNull(webhookEvents.error)).orderBy(desc(webhookEvents.receivedAt)).limit(10);
   const cf: Partial<CloudflareEnv> = await getCloudflareContext({ async: true }).then((c) => c.env, () => ({}));
+  const mail = await mailStatus();
 
   const checks: Check[] = [
     { label: "Stripe", ok: Boolean(stripe && account), detail: stripe ? (account ? <>{live ? <Badge tone="green">Modo real</Badge> : <Badge tone="amber">Modo pruebas</Badge>} {account}</> : "La clave no funciona.") : "Falta STRIPE_SECRET_KEY." },
@@ -51,7 +52,13 @@ export default async function SystemPage() {
       ok: Boolean(cf.UPLOADS && cf.IMAGES),
       detail: !cf.UPLOADS || !cf.IMAGES ? "Faltan los bindings UPLOADS (R2) o IMAGES: las fotos no se pueden subir." : cf.UPLOADS_PUBLIC_URL ? `R2, públicas en ${cf.UPLOADS_PUBLIC_URL}.` : "R2, servidas por la web en /files/ (en producción, configura UPLOADS_PUBLIC_URL).",
     },
-    { label: "Email", ok: mailConfigured(), detail: mailConfigured() ? `Resend, desde ${process.env.CONTACT_FROM || "el remitente de pruebas de Resend"}.` : "Falta RESEND_API_KEY: no se envían emails a clientes ni al equipo." },
+    {
+      label: "Email",
+      ok: mail.sending && Boolean(mail.shop),
+      detail: !mail.sending
+        ? "Falta el binding EMAIL o CONTACT_FROM (wrangler.jsonc): no se envían emails a clientes ni al equipo."
+        : `Cloudflare Email Service, desde ${mail.from}. Formularios a ${mail.shop || "— falta CONTACT_TO"}.`,
+    },
     { label: "Tarea diaria", ok: Boolean(process.env.CRON_SECRET), detail: process.env.CRON_SECRET ? "Configurada (avisos de retrasos, stock y umbral de la UE)." : "Falta CRON_SECRET." },
     { label: "Dirección de la web", ok: Boolean(process.env.NEXT_PUBLIC_SITE_URL), detail: process.env.NEXT_PUBLIC_SITE_URL || "Falta NEXT_PUBLIC_SITE_URL: los enlaces de los emails no funcionarán." },
   ];
