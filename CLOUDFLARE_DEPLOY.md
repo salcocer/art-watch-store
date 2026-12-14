@@ -9,7 +9,7 @@ Nanudi runs on Cloudflare Workers, through the [OpenNext adapter](https://openne
 | A | Cloudflare account and resources | ✅ Mostly done: Workers Paid, D1 (`nanudi-db`, `nanudi-next-tags`), R2 buckets. Left: the domain and `files.nanudi.com` |
 | B | Code changes | ✅ Done on `cloudflare_deploy` |
 | C | Tests on Cloudflare's runtime, in CI | ✅ Done: 62 unit tests on real local D1; 27 smoke and 15 browser tests against the Worker in workerd |
-| D | First deploy | **To do** (after A) |
+| D | First deploy | ✅ Live in **test mode** at https://nanudi.alealcocer08.workers.dev (deployed by hand from a clean copy). Left: automatic deploys from GitHub, the domain |
 | E | Checks on the live site | **To do** (after D) |
 
 What's left before merging `cloudflare_deploy` into `main`: nothing in the code. Merge it when you're ready to stop deploying to Vercel; from then on `main` is the Cloudflare version.
@@ -73,11 +73,16 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
 
 ## Part D: First deploy
 
+**Done (2026-12-14):** D1 migrations applied to `nanudi-db`; the Worker deployed to https://nanudi.alealcocer08.workers.dev, built from a clean copy of `cloudflare_deploy` with `NEXT_PUBLIC_SITE_URL` set to that address and the Stripe **test** publishable key; secrets set (`ADMIN_SECRET`, `ADMIN_SETUP_TOKEN`, `CRON_SECRET`, Stripe test keys); a **test-mode** Stripe webhook endpoint (`we_1UmcyXQg7m3vTBsxKo6xB2l6`) pointing at it. Checked live: every page in both languages, images, robots/sitemap, checkout, and a test purchase with 4242… (order #1 in D1, paid, webhook processed).
+
+**Never deploy a build made in a folder with `.env.local`**: OpenNext copies `.env` files into the Worker. `npm run deploy` refuses to run when one is there (`scripts/check-deploy-env.mjs`).
+
+
 - [ ] **D1. Workers Builds** (deploys on every push): dashboard → Workers & Pages → Create → Import a repository → `salcocer/art-watch-store`.
   - Production branch: `main` once `cloudflare_deploy` is merged; until then, build `cloudflare_deploy` as a preview.
   - Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx wrangler d1 migrations apply nanudi-db --remote && npx opennextjs-cloudflare deploy` (database migrations first; the OpenNext deploy also creates the cache-tag table and fills the page cache).
   - The build's API token needs **D1 Edit** for the migrations; if the first deploy fails on permissions, edit the token under Settings → Build.
-  - From your computer instead: `npm run deploy` does the same three steps.
+  - From your computer instead: `npm run deploy` does the same three steps, from a clean checkout only (see above).
 - [ ] **D2. Variables.** Cloudflare separates what the build needs from what the running site needs:
 
   | Variable | Build variables | Runtime (Settings → Variables and Secrets) |
