@@ -12,7 +12,7 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 | **Cloudflare** | ✅ Workers Paid. D1 `nanudi-db` (all migrations applied; 16 products, 15 published; 1 test order) and `nanudi-next-tags`; R2 `nanudi-uploads` and `nanudi-next-cache`; the five secrets; Cron Trigger at 07:00 UTC |
 | **Automatic deploys** | ✅ Repository connected (production branch `cloudflare_deploy`); build and runtime variables set; first build deployed and checked 2026-12-14; previews build and upload |
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
-| **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify, email at hostedemail.com |
+| **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify. No mailboxes: the MX points to Shopify's email forwarding (`hostedemail.com`), and `team@nanudi.com` (the site's inbox and sender) doesn't exist yet |
 | **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
 | **Stripe sandbox** | ✅ Test webhook to workers.dev with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. Preset tax code left as is (every product and checkout sets its own); 🟡 no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
 | **Stripe live** | ❌ Not checked: only the sandbox is connected to Claude. Assume not activated |
@@ -34,17 +34,15 @@ Changes nothing visible: the website stays on Shopify until step 8.
 
 **Now:**
 - [ ] **You:** Shopify → Settings → Domains → nanudi.com: auto-renew **on**, and the registrant contact details correct. Editing the contact details restarts the 60-day lock, so do it now or not at all.
-- [ ] **You:** find out whether **`team@nanudi.com`** is a real mailbox you sign in to at hostedemail.com, or Shopify's email forwarding (the MX points to `hostedemail.com`). If it's forwarding, it stops when the domain leaves Shopify: step 3 replaces it with Cloudflare Email Routing.
+- [ ] **You:** create **`team@nanudi.com`** as a forward in Shopify (Settings → Domains → nanudi.com → email forwarding) to the inbox(es) the team reads. It's the site's inbox and sender (`CONTACT_TO`, `CONTACT_FROM`) but doesn't exist yet: without it, form emails and customer replies bounce once the site sends email (step 3). Shopify's forwarding stops when the domain leaves Shopify; step 3 replaces it with Cloudflare Email Routing.
 
 **From ~2027-02-01:**
 - [ ] **You:** pick a registrar that lets you set nameservers (Porkbun, Namecheap…) and make an account there.
 - [ ] **You:** Shopify → Settings → Domains → nanudi.com → Transfer → get the **authorization code**. Start the transfer at the new registrar with it (costs about one year's renewal, added to the term). Up to 7 days.
 - [ ] **You:** as soon as it arrives: Cloudflare → Add a domain → `nanudi.com` (Free plan). Cloudflare copies the DNS records. Check these are in the list before going on, or the shop or the email stops:
   - `@` A → `23.227.38.73` and `www` CNAME → `shops.myshopify.com` (Shopify)
-  - MX `1 mx.nanudi.com.cust.b.hostedemail.com` (unless email moves to Cloudflare Email Routing in step 3)
-  - TXT `v=spf1 include:_spf.hostedemail.com ~all`
+  - MX `1 mx.nanudi.com.cust.b.hostedemail.com` and TXT `v=spf1 include:_spf.hostedemail.com ~all` (Shopify's forwarding): these get replaced in step 3 by Cloudflare Email Routing or the mailbox provider's records
   - TXT on `_dmarc` → `v=DMARC1; p=none`
-  - Any DKIM record hostedemail gave you (`…._domainkey`). None was found under the usual names.
   - **Claude** can compare Cloudflare's list with the live records before you switch.
 - [ ] **You:** at the new registrar → nanudi.com → nameservers → the two Cloudflare shows. Can take a few hours; Cloudflare emails you when it's active.
 - [ ] **You:** turn on **DNSSEC** (Cloudflare → DNS → Settings, then add the DS record at the new registrar).
@@ -53,7 +51,9 @@ Changes nothing visible: the website stays on Shopify until step 8.
 ## 3. Email
 
 - [ ] **Claude** (after 2): `npx wrangler email sending enable nanudi.com`. Cloudflare adds its sending records (SPF/return path on `cf-bounce.nanudi.com`, DKIM); the hostedemail inbox is unaffected.
-- [ ] **You:** make sure **`team@nanudi.com`** receives mail, or every form and customer reply bounces: a mailbox or alias at hostedemail.com, or, if it was Shopify's forwarding, **Cloudflare Email Routing** (Email Service → Email Routing: forward `team@` to the team's inboxes, free). Set it up before the domain leaves Shopify's DNS.
+- [ ] **You:** decide how the team reads **`team@nanudi.com`** after the move, and set it up as soon as nanudi.com is active on Cloudflare (Shopify's forwarding stops with the transfer):
+  - **Forwarding only (free):** Cloudflare → Email Service → Email Routing → `team@` → the team's own inboxes. Customers' emails arrive; replies go out from the admin panel (Mensajes), which sends as `team@`.
+  - **Real mailboxes** (Google Workspace, Zoho Mail, iCloud+, Fastmail…), if the team wants to write as `@nanudi.com` from their mail apps. Same as step 10's business email: do both at once. Add the provider's MX and SPF in Cloudflare DNS (SPF merged with Cloudflare's sending, one record).
 - [x] **Sender:** `Nanudi <team@nanudi.com>` (`CONTACT_FROM` in `wrangler.jsonc`), the same address as the shop's inbox, so customers who reply to it directly reach the team.
 - [ ] **You (optional):** verify the team's own inboxes as destination addresses in Email Service: emails to them are then free and outside the daily limit.
 - [ ] **Claude:** deploy and send each email once on the workers.dev site: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
@@ -122,7 +122,7 @@ Everything here is set separately in live mode: nothing carries over from the sa
 
 ## 10. Looking professional
 
-- [ ] **Two-factor on every account** that could take the shop down: Cloudflare, Stripe, GitHub, Shopify, then the new registrar (or Cloudflare Registrar), hostedemail, the PayPal business account. Store the recovery codes somewhere safe and shared with a second person.
+- [ ] **Two-factor on every account** that could take the shop down: Cloudflare, Stripe, GitHub, Shopify, then the new registrar (or Cloudflare Registrar), the email provider (step 3), the PayPal business account. Store the recovery codes somewhere safe and shared with a second person.
 - [ ] **Business email for everyone** on nanudi.com (`nombre@nanudi.com`), with the same signature (name, role, website, Instagram).
 - [ ] **Google Business Profile** for Nanudi (shop or online-only), with the website, photos and opening/support hours. Helps with "nanudi" searches and reviews.
 - [ ] **Same name, logo and links everywhere:** Instagram, TikTok, YouTube bios point to `https://nanudi.com`; the site's footer links back to them.
