@@ -12,12 +12,16 @@ export function get(path: string, init: RequestInit = {}) {
   return fetch(new URL(path, BASE), { redirect: "manual", ...init });
 }
 
-/** POSTs JSON from a made-up visitor address, so rate limits don't carry over between tests. */
+/**
+ * POSTs JSON from a made-up visitor address, so rate limits don't carry over between
+ * tests. Sent in both headers the app may read it from (Vercel, Cloudflare).
+ */
 export function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+  const address = headers["x-forwarded-for"] ?? visitor();
   return fetch(new URL(path, BASE), {
     method: "POST",
     redirect: "manual",
-    headers: { "content-type": "application/json", "x-forwarded-for": visitor(), ...headers },
+    headers: { "content-type": "application/json", "x-forwarded-for": address, "cf-connecting-ip": address, ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
