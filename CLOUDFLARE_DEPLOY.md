@@ -6,6 +6,8 @@ Next.js runs on Cloudflare through the [OpenNext adapter](https://opennext.js.or
 
 This guide replaces section 3 (Hosting) of [GO_LIVE.md](GO_LIVE.md). Everything else in GO_LIVE.md still applies.
 
+**The tests decide when it works.** The same test suites run on `main` (Vercel) and on this branch ([docs/testing.md](docs/testing.md)): 40 unit tests, 27 smoke tests over HTTP and 14 browser tests. The migration is done when all of them pass against the Cloudflare preview (C2) as they do on `main`. Change a test only where the behaviour is meant to change, as the steps below say.
+
 ## What changes
 
 | Today (Vercel) | On Cloudflare | Where in the code |
@@ -62,7 +64,7 @@ Use a Cloudflare account owned by the business, not a personal one.
 
 ## Part B: Code changes (the migration)
 
-Do these in order, and commit after each step. `npm run typecheck`, `npm run lint` and `npm run preview` (C2) should pass before moving on.
+Do these in order, and commit after each step. Before moving on: `npm run typecheck`, `npm run lint` and `npm test` pass, and from B2 on, the site tests pass against the preview (C2).
 
 ### B1. Add OpenNext and Wrangler
 
@@ -134,6 +136,7 @@ Workers don't allow a connection opened during one request to be used by another
 - [ ] Keep PGlite for local `npm run dev` without Hyperdrive. Make sure it **isn't bundled** into the Worker: it's 27 MB and the paid plan allows 10 MiB compressed. Check the size in the `opennextjs-cloudflare build` / `wrangler deploy --dry-run` output.
 - [ ] Replace the `process.env.VERCEL` guard with the Cloudflare equivalent (no Hyperdrive binding in production → clear error).
 - [ ] `scripts/db-migrate.mjs` keeps running before every build with `DATABASE_URL` (the Neon direct URL, set as a **build** variable in D2). The Worker itself never reads `DATABASE_URL`.
+- [ ] Keep `PGLITE_DIR` working for local development: the test runner uses it to start on an empty database. `tests/unit/database.test.ts` must keep passing (new databases get the whole catalog).
 
 ### B3. Photo uploads (`src/lib/admin/storage.ts`)
 
@@ -144,7 +147,7 @@ Workers don't allow a connection opened during one request to be used by another
   - Check that phone photos come out upright (EXIF rotation).
   - Keep the white `#f9f9f9` background for transparent PNGs (`background` option).
 - [ ] Replace `@vercel/blob` in `storeFile()` with `env.UPLOADS.put(key, data, { httpMetadata: { contentType } })`. The public URL is `https://files.nanudi.com/<key>`.
-- [ ] `isOurUpload()`: accept `files.nanudi.com` instead of `*.public.blob.vercel-storage.com`.
+- [ ] `isOurUpload()`: accept `files.nanudi.com` instead of `*.public.blob.vercel-storage.com`. In `tests/unit/uploads.test.ts`, change the Blob address in `UPLOADED` to the R2 one (`https://files.nanudi.com/product/<id>.jpg`); the test then fails until B7 is done too.
 - [ ] Local development: the R2 and Images bindings run locally through `initOpenNextCloudflareForDev()`, so drop the `public/uploads/` fallback, or keep it only when there's no `UPLOADS` binding.
 - [ ] Remove `@vercel/blob` from `package.json`, and update the comment in `src/app/api/admin/upload/route.ts` about Vercel's 4.5 MB limit (Workers accept 100 MB).
 
@@ -161,7 +164,7 @@ The mockup pipeline works on raw pixels (a dial clip mask, hands drawn on top) a
 
 - [ ] `new Stripe(key, { httpClient: Stripe.createFetchHttpClient() })`. The default client uses Node's `https`, which hangs on Workers.
 - [ ] Webhook: `await stripe.webhooks.constructEventAsync(body, signature, secret, undefined, Stripe.createSubtleCryptoProvider())` instead of `constructEvent`.
-- [ ] Test with `stripe listen --forward-to localhost:8787/api/stripe/webhook` against `npm run preview`: a paid order, an expired checkout and a refund.
+- [ ] The smoke test "verifies signatures and handles each event once" checks the signature code against the preview. Then test real events with `stripe listen --forward-to localhost:8787/api/stripe/webhook`: a paid order, an expired checkout and a refund.
 
 ### B6. Daily job (`custom-worker.ts`, new)
 
@@ -183,15 +186,17 @@ The mockup pipeline works on raw pixels (a dial clip mask, hands drawn on top) a
   export { DOQueueHandler } from "./.open-next/worker.js";
   ```
 - [ ] Delete `vercel.json`.
-- [ ] Test locally: `npx wrangler dev --test-scheduled`, then open `/__scheduled`.
+- [ ] The smoke tests check `/api/cron/daily` itself. For the trigger: `npx wrangler dev --test-scheduled`, then open `/__scheduled`.
 
 ### B7. Images on the shop (`next/image`)
 
 - [ ] The `IMAGES` binding (B1) turns on `next/image` optimisation. Nothing else to set for photos in `/public`.
-- [ ] Add `files.nanudi.com` to `images.remotePatterns` in `next.config.ts`. Without it, photos uploaded in the admin panel don't load on the shop. (The same bug exists on `main` today for Vercel Blob URLs.)
+- [ ] In `images.remotePatterns` (`next.config.ts`), replace the Vercel Blob entry with `files.nanudi.com`. Without it, photos uploaded in the admin panel don't load on the shop. `tests/unit/uploads.test.ts` passes again once this and `isOurUpload()` (B3) agree.
 - [ ] After launch, check Images → Usage. The shop's photos come in several widths and formats, each a unique transformation.
 
-### B8. Admin status page and texts
+### B8. Visitor address, admin status page and texts
+
+- [ ] **Visitor address.** The rate limits (`src/lib/rate-limit.ts`) and the admin sign-in limit (`clientIp()` in `src/app/admin/(auth)/actions.ts`) read `x-forwarded-for`. Vercel overwrites that header; Cloudflare passes on whatever the visitor sends and adds the real address at the end, so a bot could dodge the limits. Read `cf-connecting-ip` first (set by Cloudflare, can't be faked), and change `from()` in `tests/unit/rate-limit.test.ts` to send it. The smoke tests already send both headers.
 
 - [ ] **Ajustes → Sistema** (`src/app/admin/(panel)/settings/system/page.tsx`): the "Fotos" row checks `BLOB_READ_WRITE_TOKEN`. Check the `UPLOADS` binding instead. The "Base de datos" row should check the `HYPERDRIVE` binding.
 - [ ] Search for other mentions of Vercel in user-facing text: `grep -rn -i vercel src`.
@@ -203,18 +208,21 @@ The mockup pipeline works on raw pixels (a dial clip mask, hands drawn on top) a
 
 ## Part C: Testing before deploying
 
-- [ ] **C1. `npm run dev`** (Next's dev server, with local bindings): browse the shop, sign in to `/admin`, upload a product photo, save a product, check the shop updates.
-- [ ] **C2. `npm run preview`** runs the real Workers runtime locally (port 8787). Test the same things again. Most Workers-only problems (the database, `sharp`, `fs`) only show up here:
-  - [ ] Shop pages in both languages, search, cart
-  - [ ] `/checkout` with test card `4242 4242 4242 4242`, the webhook (B5), the order in Admin → Pedidos, stock going down
-  - [ ] Admin sign-in with two-factor (uses `scrypt` and AES-GCM from `node:crypto`; both are supported by Workers)
-  - [ ] Photo upload, mockup, banner, blog cover
-  - [ ] Contact, bespoke and newsletter forms; the rate limit (11th newsletter sign-up refused)
+Details on the suites: [docs/testing.md](docs/testing.md).
+
+- [ ] **C1. After every step:** `npm test` (unit tests, no server needed), `npm run typecheck`, `npm run lint`.
+- [ ] **C2. The site tests against the Workers runtime.** `npm run preview` runs the real Workers runtime locally on port 8787; most Workers-only problems (the database, `sharp`, `fs`, Stripe's HTTP client) only show up there.
+  1. An **empty** local Postgres for Hyperdrive's `localConnectionString` (B1), e.g. `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=nanudi postgres:17`, then `DATABASE_URL=postgres://postgres:postgres@localhost:5432/nanudi npm run db:migrate`.
+  2. Put the test settings in `.env.local`, which both the preview and the test runner read: `ADMIN_SETUP_TOKEN` (16+ characters), `ADMIN_SECRET` (32+), `CRON_SECRET`, and Stripe **test** keys with a `STRIPE_WEBHOOK_SECRET`. (Without `TEST_URL`, the runner invents these; with it, the tests must know the preview's values.)
+  3. `npm run preview`, then in another terminal: `TEST_URL=http://localhost:8787 npm run test:site`.
+  4. All 14 browser tests and 27 smoke tests pass. To run them again, start from an empty database (the browser test creates the first owner account).
+- [ ] **C3. What the tests don't cover**, by hand on the preview:
+  - [ ] A full payment with test card `4242 4242 4242 4242`, with `stripe listen` forwarding (B5): the order in Admin → Pedidos, stock going down, then a refund
+  - [ ] Mockups (B4), banners, blog covers; a phone photo comes out upright
   - [ ] Editing a text or a product in the admin shows on the shop right away (the D1 tag cache)
-  - [ ] `/sitemap.xml`, `/robots.txt`, the share image
-  - [ ] The daily job (B6)
-- [ ] **C3. Size:** the build output's compressed Worker size is under 10 MiB.
-- [ ] **C4.** `npm run typecheck`, `npm run lint`, and update `.github/workflows/ci.yml` to run `opennextjs-cloudflare build` as well, so CI catches Worker build errors.
+  - [ ] The Cron Trigger (B6)
+- [ ] **C4. Size:** the build output's compressed Worker size is under 10 MiB.
+- [ ] **C5. CI.** Add a job to `.github/workflows/ci.yml` like the existing `site` job: a `postgres` service, `npm run db:migrate`, `npx opennextjs-cloudflare build`, start `npx opennextjs-cloudflare preview` in the background, wait for port 8787, then `TEST_URL=http://localhost:8787 npm run test:site`. When this branch is merged, it replaces the `next start` job.
 
 ## Part D: First deploy
 
@@ -240,6 +248,7 @@ The mockup pipeline works on raw pixels (a dial clip mask, hands drawn on top) a
 ## Part E: Checks on the live site
 
 - [ ] Everything in GO_LIVE.md section 5.
+- [ ] Don't point the test suites at the live site: they create messages, subscribers, test orders and an owner account.
 - [ ] Worker → Logs: no errors after browsing the shop and the admin panel.
 - [ ] Worker → Settings → Triggers: the cron shows a successful run the next morning.
 - [ ] R2 → `nanudi-uploads`: uploaded photos are there and load from `files.nanudi.com`.
