@@ -11,7 +11,7 @@
     "test": "vitest run --project unit",
     "test:smoke": "node scripts/test-server.mjs \"vitest run --project smoke\"",
     "test:e2e": "node scripts/test-server.mjs \"playwright test\"",
-    "test:site": "node scripts/test-server.mjs \"vitest run --project smoke\" \"playwright test\"",
+    "test:site": "node scripts/test-server.mjs \"playwright test\" \"vitest run --project smoke\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/db-migrate.mjs"
   },

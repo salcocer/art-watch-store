@@ -78,7 +78,8 @@ describe("search engines and link previews", () => {
 
   it("optimises product photos (next/image)", async () => {
     const html = await (await get("/collections/all")).text();
-    const src = html.match(/src="(\/_next\/image\?[^"]+)"/)?.[1];
+    // A photo that ships with the site (uploads from other tests may not be reachable locally).
+    const src = html.match(/src="(\/_next\/image\?url=%2Fimages%2F[^"]+)"/)?.[1];
     expect(src, "an optimised image on the page").toBeTruthy();
     const res = await get(src!.replaceAll("&amp;", "&"));
     expect(res.status).toBe(200);

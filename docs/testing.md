@@ -8,7 +8,7 @@ Three suites. CI ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) runs 
 | Smoke | `npm run test:smoke` | Over HTTP: every page in the sitemap (both languages), 404s, redirects, security headers, robots.txt, sitemap, icons, share image, image optimisation, admin redirects, and every public API (contact, newsletter + rate limit, checkout, Stripe webhook signatures, daily job, analytics, admin upload/export without a session) | A production build |
 | Browser | `npm run test:e2e` | In Chromium, desktop and phone size: browse → add to cart → payment page; cart kept across pages; English shop; contact form; newsletter. Admin: first owner account → two-factor → upload a product photo → it shows on the shop → sign out and back in | A production build |
 
-`npm run test:site` runs smoke and browser tests on the same server (what CI does).
+`npm run test:site` runs the browser tests, then the smoke tests, on the same server (what CI does). Browser tests go first: if every request comes from the same address (as in a Cloudflare preview), the smoke tests' rate-limit check would otherwise block the browser test's newsletter sign-up.
 
 ## Running them
 
