@@ -18,15 +18,17 @@ Nothing to install: without `DATABASE_URL`, the panel uses an embedded Postgres 
 
 To start over locally, stop the dev server and delete `.data/`.
 
-## Deploy (Vercel)
+## Deploy (Cloudflare)
 
-1. **Database.** Create a Postgres database (Vercel → Storage → Neon, or Supabase) and set `DATABASE_URL` to its pooled connection string. If the provider gives an unpooled one too, set it as `DATABASE_URL_UNPOOLED`: migrations use it. `npm run build` applies migrations before building; the catalog, blog and policies are copied in on first use. Turn on daily backups in the provider.
-2. **Photos.** Vercel → Storage → Blob, connect it to the project: it sets `BLOB_READ_WRITE_TOKEN`.
-3. **Secrets.** Set `ADMIN_SECRET` (never change it afterwards, or everyone must set up two-factor again), `ADMIN_SETUP_TOKEN`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`).
+The site runs on Cloudflare Workers; the full walk-through, with commands, is [CLOUDFLARE_DEPLOY.md](../CLOUDFLARE_DEPLOY.md). For the admin panel specifically:
+
+1. **Database.** Neon Postgres, connected through Hyperdrive (caching off). `DATABASE_URL` (Neon's direct URL) is a *build* variable: the build applies the migrations before anything is deployed. The catalog, blog and policies are copied in on first use. Turn on daily backups in Neon.
+2. **Photos.** The R2 bucket `nanudi-uploads` (binding `UPLOADS`), public at `files.nanudi.com`; set `UPLOADS_PUBLIC_URL=https://files.nanudi.com`. The Images binding resizes every upload.
+3. **Secrets.** Set `ADMIN_SECRET` (never change it afterwards, or everyone must set up two-factor again), `ADMIN_SETUP_TOKEN`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`, also as a build variable).
 4. **Email.** Set `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` (a sender on a domain verified in Resend). Without them nothing breaks, but customers don't get shipping or commission emails and the team doesn't get alerts.
 5. **Stripe webhook.** Add the endpoint with the [events below](#stripe-events) and set `STRIPE_WEBHOOK_SECRET`. If you use a restricted key, it needs: Checkout Sessions (write), Payment Intents and Charges (read), Refunds (write), Coupons and Promotion Codes (write), Tax Registrations (read), Account (read).
 6. Deploy, open `/admin`, create the owner account and set up two-factor. Then invite the team from **Ajustes → Equipo**.
-7. The daily job runs at 07:00 UTC (`vercel.json`). Check **Ajustes → Sistema**: every row should be ✅.
+7. The daily job runs at 07:00 UTC (the Cron Trigger in `wrangler.jsonc`). Check **Ajustes → Sistema**: every row should be ✅.
 
 ## Stripe events
 

@@ -21,17 +21,16 @@ Everything left before nanudi.com opens, in order. Tick items off as you go. How
 - [ ] **Bespoke gallery examples**: real ones, or remove them.
 - [ ] **Materials**: add base watches, straps and boxes in Stock y materiales and link them to products, so they're deducted on each sale.
 
-## 3. Hosting (Vercel)
+## 3. Hosting (Cloudflare)
 
-- [ ] **Domain.** Add `nanudi.com` to the Vercel project and point DNS at it. Pick one main address (with or without `www`) and redirect the other to it.
-- [ ] **Database.** Create a Postgres database (Vercel → Storage → Neon, or Supabase). Set `DATABASE_URL` (pooled) and, if offered, `DATABASE_URL_UNPOOLED`. Turn on daily backups.
-  - If a production database was already created and deployed to before commit `e3bcf3e`, it holds only the Aozora draft and no catalog. Reset it (or create a new one) before launch.
-- [ ] **Photo storage.** Vercel → Storage → Blob, connected to the project (sets `BLOB_READ_WRITE_TOKEN`).
-- [ ] **Settings** in Vercel → Settings → Environment Variables:
-  - `NEXT_PUBLIC_SITE_URL=https://nanudi.com` (the main address from above). Used by Stripe's return link, the sitemap and share previews.
-  - `ADMIN_SECRET`: 32+ random characters. Never change it later.
-  - `ADMIN_SETUP_TOKEN` and `CRON_SECRET`.
-- [ ] **Email.** Create a Resend account, verify `nanudi.com` (DNS records), set `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM`.
+The site runs on Cloudflare Workers. Step by step, with the exact commands: [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md), Parts A and D.
+
+- [ ] **Workers Paid plan** ($5/month) on the business's Cloudflare account.
+- [ ] **Domain.** `nanudi.com` on Cloudflare (nameservers or Cloudflare Registrar). Pick one main address (with or without `www`) and redirect the other to it.
+- [ ] **Database.** Neon Postgres in the EU, with backups on; connect it through **Hyperdrive with caching off** and put the Hyperdrive ID in `wrangler.jsonc`.
+- [ ] **Storage.** R2 buckets `nanudi-uploads` (public at `files.nanudi.com`) and `nanudi-next-cache`; D1 database `nanudi-next-tags` (its ID in `wrangler.jsonc`).
+- [ ] **Email.** Create a Resend account and verify `nanudi.com` (DNS records); keep `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` for the next step.
+- [ ] **Deploys from GitHub** (Workers Builds) with the build variables and runtime secrets from CLOUDFLARE_DEPLOY.md, step D2. `ADMIN_SECRET`: 32+ random characters, never change it later. `UPLOADS_PUBLIC_URL=https://files.nanudi.com`.
 - [ ] **Deploy**, then check the build log says `db:migrate: up to date`.
 - [ ] **First account.** Open `/admin`, create the owner account with the setup token, set up two-factor, and invite the team (Ajustes → Equipo).
 
@@ -40,7 +39,7 @@ Everything left before nanudi.com opens, in order. Tick items off as you go. How
 Full steps: [docs/stripe.md → Going live](docs/stripe.md#going-live).
 
 - [ ] Activate the account: business details, identity, bank account for payouts.
-- [ ] Create a **restricted key** with the permissions in [docs/admin.md](docs/admin.md#deploy-vercel) and set it as `STRIPE_SECRET_KEY`. Set `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` to the `pk_live_…` key.
+- [ ] Create a **restricted key** with the permissions in [docs/admin.md](docs/admin.md#deploy-cloudflare) and set it as `STRIPE_SECRET_KEY`. Set `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` to the `pk_live_…` key.
 - [ ] Add the live **webhook endpoint** `https://nanudi.com/api/stripe/webhook` with the six events in [docs/admin.md](docs/admin.md#stripe-events), and set `STRIPE_WEBHOOK_SECRET`.
 - [ ] **VAT**: set the head office address and add the Spain registration (the scheme from section 1).
 - [ ] Set the preset tax code to Watches (`txcd_30060016`) under Tax → Settings.
@@ -48,7 +47,7 @@ Full steps: [docs/stripe.md → Going live](docs/stripe.md#going-live).
 - [ ] Register `nanudi.com` under Settings → Payment method domains, or Apple Pay and Google Pay won't show.
 - [ ] Turn on customer receipts (Settings → Customer emails → Successful payments). The site doesn't send its own.
 - [ ] Turn on email alerts for failed webhooks, so you hear about it if orders stop reaching the admin panel.
-- [ ] **Redeploy** so the live keys take effect.
+- [ ] **Redeploy** so the live keys take effect (`NEXT_PUBLIC_` values are built into the site).
 
 ## 5. Final checks (on the live site, before announcing it)
 
@@ -57,12 +56,12 @@ Full steps: [docs/stripe.md → Going live](docs/stripe.md#going-live).
 - [ ] **On a real phone**: the payment page (`/checkout`), the production board and the order page.
 - [ ] **Forms**: send the contact form, a bespoke request and a newsletter sign-up. Check each arrives in the admin panel and by email.
 - [ ] **Emails never tested locally**: shipping/tracking, "your watch is finished", commission quote, sketch and messages, team invitations and alerts.
-- [ ] **Uploads**: a product photo, a sketch and a homepage image all save to Blob.
+- [ ] **Uploads**: a product photo, a sketch and a homepage image all save to R2 and load from `files.nanudi.com`.
 - [ ] **Share preview**: paste `https://nanudi.com` into WhatsApp or another app and check the image and title show.
 - [ ] **Google**: add the site to Google Search Console and submit `https://nanudi.com/sitemap.xml`.
 
 ## 6. First days after launch
 
-- [ ] **Daily job**: after the first morning, `/admin/notifications` or the Vercel cron log shows it ran.
-- [ ] Watch the Vercel logs and Stripe's webhook page for errors.
+- [ ] **Daily job**: after the first morning, `/admin/notifications` or the Worker's Cron Trigger log shows it ran.
+- [ ] Watch the Worker's logs (Cloudflare → Workers → nanudi → Logs) and Stripe's webhook page for errors.
 - [ ] Consider error tracking (Sentry or similar): nothing alerts you today if checkout starts failing.

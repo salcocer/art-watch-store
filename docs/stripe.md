@@ -2,7 +2,7 @@
 
 How Nanudi takes payments: what's set where, how to work in test mode, how to go live, and what's still to do.
 
-Never commit keys. They live in `.env.local` on your computer and in Vercel's environment variables, nowhere else.
+Never commit keys. They live in `.env.local` on your computer and in the Worker's settings on Cloudflare, nowhere else.
 
 ## The two modes
 
@@ -13,7 +13,7 @@ Stripe keeps test and live completely apart: separate keys, separate settings, s
 | Where | The **nanudi sandbox** (`acct_1UkpY1Qg7m3vTBsx`) | The Nanudi account, once it's activated |
 | Keys | `sk_test_...` (server), `pk_test_...` (payment form) | `rk_live_...` (restricted, see below), `pk_live_...` |
 | Money | None. Test cards only | Real cards, real payouts to your bank |
-| Keys go in | `.env.local` | Vercel → Project → Settings → Environment Variables (Production) |
+| Keys go in | `.env.local` | Cloudflare → Workers → nanudi → Settings (secrets; the publishable key also as a build variable) |
 | Webhook secret from | `stripe listen` on your computer | The webhook endpoint you add in the Dashboard |
 
 The code is the same in both modes. Which keys it gets decides which mode it runs in.
@@ -93,10 +93,10 @@ Do these in order. Steps 2 to 6 happen in the Dashboard in **live mode**: they d
 4. **Wallet domain.** Under Settings → Payment method domains, add `nanudi.com` (and `www.nanudi.com` if you use it). Without it, Apple Pay and Google Pay don't show in the form on your site.
 5. **Webhook endpoint.** Under Developers → Webhooks, add `https://<your-domain>/api/stripe/webhook` with the six events listed in [docs/admin.md](admin.md#stripe-events). Copy its signing secret (`whsec_...`).
 6. **A restricted key.** Under Developers → API keys, create a restricted key instead of using the full secret key, so a leaked key can do less. Give it write access to Checkout Sessions, then confirm a test purchase works with it.
-7. **Vercel.** In Production environment variables set `STRIPE_SECRET_KEY` (the `rk_live_...` key), `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_...`), `STRIPE_WEBHOOK_SECRET` (from step 5) and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`). Redeploy: `NEXT_PUBLIC_` values are built into the site, so a change only takes effect after a new deploy.
-8. **One real purchase.** Buy the cheapest item with your own card, check the VAT on the receipt and the order in the Dashboard and Vercel logs, then refund it from the Dashboard.
+7. **Cloudflare.** In the Worker's settings set `STRIPE_SECRET_KEY` (the `rk_live_...` key), `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_...`), `STRIPE_WEBHOOK_SECRET` (from step 5) and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`). Redeploy: `NEXT_PUBLIC_` values are built into the site, so a change only takes effect after a new deploy.
+8. **One real purchase.** Buy the cheapest item with your own card, check the VAT on the receipt and the order in the Dashboard and the Worker's logs, then refund it from the Dashboard.
 
-Keep using the test keys locally after launch. Only Vercel's Production environment gets live keys.
+Keep using the test keys locally after launch. Only the production Worker gets live keys.
 
 ## Still to do
 

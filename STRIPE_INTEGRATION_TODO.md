@@ -45,7 +45,7 @@ Removed from the session when moving from the hosted page to the form: `success_
 
 ## Setup
 
-**Environment variables** (`.env.local` locally; Vercel → Settings → Environment Variables in production):
+**Environment variables** (`.env.local` locally; Cloudflare → Workers → nanudi → Settings in production):
 
 | Variable | Test | Live |
 |----------|------|------|
@@ -85,7 +85,7 @@ Use any future expiry date, any CVC and any postcode. Klarna, PayPal and Bizum o
 - [x] `STRIPE_WEBHOOK_SECRET` set locally; test orders and commission payments arrive in `/admin`.
 - [ ] Production webhook endpoint with the six events in [docs/admin.md](docs/admin.md#stripe-events).
 - [ ] Confirm the VAT scheme with your tax advisor: Spain "small seller" now, or OSS.
-- [ ] Do the [Going live](docs/stripe.md#going-live) steps: activate the account, add VAT and payment methods in live mode, register `nanudi.com` for Apple Pay and Google Pay, add the webhook endpoint, create a restricted key, set the live keys in Vercel, make one real purchase and refund it.
+- [ ] Do the [Going live](docs/stripe.md#going-live) steps: activate the account, add VAT and payment methods in live mode, register `nanudi.com` for Apple Pay and Google Pay, add the webhook endpoint, create a restricted key, set the live keys in Cloudflare, make one real purchase and refund it.
 - [ ] Customer receipts: turn on Settings → Customer emails → Successful payments, so buyers get an email from Stripe. The site doesn't send one itself yet.
 - [ ] Create the 10% newsletter discount as a promotion code (Products → Coupons) if you keep that offer, in test and live mode.
 - [ ] Set the preset tax code under Tax → Settings to Watches (`txcd_30060016`). Checkout sets its own codes, but anything made in the Dashboard (payment links, invoices for bespoke commissions) uses the preset, currently General – Electronically Supplied Services.
@@ -94,7 +94,7 @@ Use any future expiry date, any CVC and any postcode. Klarna, PayPal and Bizum o
 **Later**
 
 - [x] An order list of your own: the admin panel (`/admin`, [docs/admin.md](docs/admin.md)).
-- [ ] Production database, Blob storage and Resend for the admin panel ([docs/admin.md](docs/admin.md#deploy-vercel)).
+- [ ] Production database, R2 storage and Resend for the admin panel ([docs/admin.md](docs/admin.md#deploy-cloudflare)).
 - [x] Stock: lowered on payment, and held during checkout so a one-of-a-kind watch can't sell twice.
 - [x] Bespoke commissions: quote, deposit, sketch approval and balance through the customer's private page (Admin → Encargos).
 - [ ] Business buyers. Turning on VAT number collection (`tax_id_collection`) lets EU businesses get the reverse charge and a proper invoice.

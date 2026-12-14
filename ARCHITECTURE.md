@@ -2,7 +2,7 @@
 
 The whole stack in one place: the website, the database, sign-in, payments, the admin panel, and how to set it all up. Diagrams are [Mermaid](https://mermaid.js.org) and render on GitHub.
 
-Related: [GO_LIVE.md](GO_LIVE.md) (launch checklist) · [docs/stripe.md](docs/stripe.md) (payments in depth) · [docs/admin.md](docs/admin.md) (admin panel how-to) · [docs/admin-panel.md](docs/admin-panel.md) (admin panel design) · [docs/testing.md](docs/testing.md) (tests) · [docs/images.md](docs/images.md) (photo sizes) · [CLOUDFLARE_DEPLOY.md](https://github.com/salcocer/art-watch-store/blob/cloudflare_deploy/CLOUDFLARE_DEPLOY.md) (Cloudflare alternative, on its own branch)
+Related: [GO_LIVE.md](GO_LIVE.md) (launch checklist) · [docs/stripe.md](docs/stripe.md) (payments in depth) · [docs/admin.md](docs/admin.md) (admin panel how-to) · [docs/admin-panel.md](docs/admin-panel.md) (admin panel design) · [docs/testing.md](docs/testing.md) (tests) · [docs/images.md](docs/images.md) (photo sizes) · [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) (hosting on Cloudflare)
 
 **Contents**
 
@@ -28,23 +28,25 @@ Related: [GO_LIVE.md](GO_LIVE.md) (launch checklist) · [docs/stripe.md](docs/st
 
 ## 1. Overview
 
-Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. Data lives in Postgres. Stripe takes payments, Resend sends email, and Vercel Blob stores photos uploaded in the admin panel.
+Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. It runs on **Cloudflare Workers** (through the OpenNext adapter). Data lives in Postgres (Neon, reached through Hyperdrive). Stripe takes payments, Resend sends email, and R2 stores photos uploaded in the admin panel.
 
 ```mermaid
 flowchart LR
   shopper["Shopper's browser<br/>shop · cart · checkout"]
   team["Team's browser<br/>/admin"]
 
-  subgraph vercel["Vercel: one Next.js app"]
+  subgraph cf["Cloudflare Worker: one Next.js app (OpenNext)"]
     proxy["proxy.ts<br/>languages · admin redirect"]
     pages["Pages<br/>(server-rendered)"]
     api["API routes<br/>/api/*"]
     actions["Server actions<br/>(admin forms)"]
-    cron["Cron, 07:00 UTC"]
+    cron["Cron Trigger, 07:00 UTC"]
   end
 
+  hyper["Hyperdrive<br/>connection pool"]
   db[("Postgres<br/>Neon")]
-  blob[("Vercel Blob<br/>uploaded photos")]
+  blob[("R2<br/>uploaded photos")]
+  images["Images binding<br/>resizing"]
   stripe["Stripe<br/>payments · tax · receipts"]
   resend["Resend<br/>email"]
 
@@ -53,14 +55,16 @@ flowchart LR
   shopper -- "forms, checkout, analytics" --> api
   team -- "uploads, exports" --> api
   team --> actions
-  pages --> db
-  api --> db
-  actions --> db
+  pages --> hyper
+  api --> hyper
+  actions --> hyper
+  hyper --> db
   api -- "create checkout" --> stripe
   actions -- "refunds, codes, quotes" --> stripe
   shopper -- "card details, in Stripe's iframe" --> stripe
   stripe -- "webhook: paid, expired, refunded…" --> api
-  api --> blob
+  api --> images --> blob
+  shopper -. "photos (files.nanudi.com)" .-> blob
   actions --> resend
   api --> resend
   cron -- "GET /api/cron/daily" --> api
@@ -73,7 +77,7 @@ What stays where:
 | Catalog, orders, stock, customers' messages, content, team accounts | Postgres | One source of truth, edited in the admin panel |
 | The cart | The shopper's browser (`localStorage`) | No account needed; prices are always recomputed on the server |
 | Card details | Stripe only | The site never sees them (Stripe's iframe) |
-| Uploaded photos | Vercel Blob (production), `public/uploads/` (local) | Files don't belong in the database |
+| Uploaded photos | Cloudflare R2 (a local copy in `.wrangler/` during development) | Files don't belong in the database |
 | Built-in photos (products, collections, banners) | `public/images/` in git | Shipped with the code |
 
 ## 2. Tech stack
@@ -87,8 +91,8 @@ What stays where:
 | Validation | [Zod](https://zod.dev) | Every API body (`src/lib/schemas.ts`) |
 | Payments | [Stripe](https://stripe.com): Checkout Sessions with the embedded form, Stripe Tax, promotion codes | `stripe` 23, `@stripe/react-stripe-js` 8 |
 | Email | [Resend](https://resend.com) HTTP API | `src/lib/mail.ts` |
-| Files | [Vercel Blob](https://vercel.com/docs/vercel-blob), [sharp](https://sharp.pixelplumbing.com) for resizing | |
-| Hosting | [Vercel](https://vercel.com) (functions, cron, Blob) | Pro plan for a commercial shop |
+| Files | [Cloudflare R2](https://developers.cloudflare.com/r2/), resized by the [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) | |
+| Hosting | [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [OpenNext](https://opennext.js.org/cloudflare); Hyperdrive, R2, D1, Durable Objects, Cron Triggers | Workers Paid plan ($5/month); setup in [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) |
 | Tests | [Vitest](https://vitest.dev) (unit, smoke), [Playwright](https://playwright.dev) (browser) | [docs/testing.md](docs/testing.md) |
 | CI | GitHub Actions | `.github/workflows/ci.yml` |
 
@@ -110,6 +114,7 @@ src/
 │   │   ├── (auth)/              Sign-in, setup, two-factor, invitations
 │   │   └── (panel)/             Everything behind sign-in
 │   ├── api/                     checkout · contact · newsletter · track · stripe/webhook · cron/daily · admin/*
+│   ├── files/[...key]/          Uploaded photos, served from R2
 │   ├── sitemap.ts  robots.ts  icon.svg  apple-icon.png
 │   └── globals.css
 ├── components/                  Shop components (+ components/admin/)
@@ -123,7 +128,11 @@ src/
 │   └── admin/                   Sessions, permissions, crypto, storage, notifications, metrics
 └── proxy.ts                     Runs before every page: languages, admin redirect
 drizzle/                         SQL migrations + journal
-scripts/                         db-migrate.mjs (runs before every build), test-server.mjs
+scripts/                         db-migrate.mjs (runs before every build), test-server.mjs, embed-mockup-photos.mjs
+wrangler.jsonc                   The Worker: bindings (Hyperdrive, R2, D1, Images), Cron Trigger
+open-next.config.ts              Next's cache on Cloudflare (R2, D1, Durable Object)
+custom-worker.ts                 OpenNext's Worker + the daily Cron Trigger
+cloudflare-env.d.ts              Binding types (`npm run cf-typegen`)
 tests/                           unit/ smoke/ e2e/
 public/images/                   Built-in photos
 ```
@@ -144,6 +153,7 @@ public/images/                   Built-in photos
 | `/blog`, `/blog/<slug>` | Blog | `blog/` |
 | `/policies/<slug>` | Shipping, returns, terms, privacy, Aviso legal | `policies/[slug]` |
 | `/bespoke/<token>` | A customer's private commission page (quote, deposit, sketch, messages) | `bespoke/[token]` |
+| `/files/<key>` | Photos uploaded in the admin panel, from R2 | `app/files/[...key]` |
 | `/sitemap.xml`, `/robots.txt` | For search engines (admin, API, checkout, thanks and private pages excluded) | `app/sitemap.ts`, `app/robots.ts` |
 | Anything else | Styled 404 in the right language | `[...rest]`, `not-found.tsx` |
 
@@ -200,7 +210,7 @@ The cart is client-side (`src/lib/cart.ts`), saved in `localStorage` with a rand
 
 ### 4.5 Images, SEO and analytics
 
-- **Photos** go through `next/image` (`components/media.tsx`): resized, converted to WebP/AVIF and cached. Uploaded photos come from Vercel Blob, which is allowed in `next.config.ts` (`images.remotePatterns`). Without a photo, a drawn placeholder of the watch is shown.
+- **Photos** go through `next/image` (`components/media.tsx`): resized, converted to WebP/AVIF and cached. Uploaded photos come from R2: at `files.nanudi.com` in production (allowed in `next.config.ts`, `images.remotePatterns`), or at the app's own `/files/…` route, which are shown as they are because they're already resized. Without a photo, a drawn placeholder of the watch is shown.
 - **SEO:** per-page titles and descriptions, `hreflang` alternates, a share image, favicon, sitemap of every public page in both languages, robots.txt.
 - **Analytics** are the shop's own (Admin → Analítica): anonymous daily counters of visits, product views, add-to-carts and checkouts (`/api/track` → `analytics_daily`). No cookies and no personal data, so no cookie banner is needed for them.
 
@@ -211,13 +221,14 @@ The cart is client-side (`src/lib/cart.ts`), saved in `localStorage` with a rand
 ```mermaid
 flowchart LR
   code["App code<br/>getDb()"] --> drizzle["Drizzle ORM<br/>schema.ts"]
-  drizzle -->|"DATABASE_URL set"| pg[("Postgres<br/>Neon in production")]
-  drizzle -->|"no DATABASE_URL (local)"| pglite[("PGlite<br/>.data/pglite")]
+  drizzle -->|"on Cloudflare: a client per request"| hyper["Hyperdrive<br/>(pooling, caching off)"] --> pg[("Postgres<br/>Neon")]
+  drizzle -->|"npm run dev, DATABASE_URL set"| pg
+  drizzle -->|"npm run dev, no DATABASE_URL"| pglite[("PGlite<br/>.data/pglite")]
 ```
 
-- **Production:** Postgres (Neon), through the `postgres` driver with the pooled connection string. Migrations run before every build (`scripts/db-migrate.mjs`, using `DATABASE_URL_UNPOOLED` when present).
+- **Production (Cloudflare):** Postgres (Neon) through the `HYPERDRIVE` binding. Workers can't share a connection between requests, so `getDb()` makes a client per request (keyed by the request's context) with prepared statements on; Hyperdrive keeps the real connections pooled. Migrations run before every build (`scripts/db-migrate.mjs`, with `DATABASE_URL` as a build variable).
 - **Locally:** without `DATABASE_URL`, an embedded Postgres (PGlite) in `.data/pglite`, created and migrated on first use. Delete `.data/` to start over. `PGLITE_DIR` points it elsewhere (the test runner uses an empty one).
-- **On Vercel without `DATABASE_URL`** the app stops with a clear error instead of trying the embedded database.
+- **On Cloudflare without the `HYPERDRIVE` binding** the app stops with a clear error.
 - Money is stored in **cents** (integers). Translated text is stored as `{ "es": …, "en": … }` JSON.
 
 ### 5.2 Migrations and starter content
@@ -507,20 +518,19 @@ All email goes through Resend (`src/lib/mail.ts`). Without `RESEND_API_KEY` the 
 flowchart LR
   pick["Admin picks a photo"] --> shrink["Browser shrinks it<br/>(JPEG, ≤ 2400 px)"]
   shrink --> up["/api/admin/upload<br/>session + permission + origin checks"]
-  up --> sharp["sharp: upright, resize<br/>(products: 2000×2000 smart crop), JPEG"]
-  sharp --> store{"BLOB_READ_WRITE_TOKEN?"}
-  store -- yes --> blob[("Vercel Blob<br/>nanudi/…")]
-  store -- "no (local)" --> local["public/uploads/"]
-  blob --> files["files table"]
-  local --> files
-  files --> shop["Shown on the shop via next/image"]
+  up --> images["Images binding: resize<br/>(products: 2000×2000 smart crop), JPEG"]
+  images --> r2[("R2 bucket<br/>&lt;purpose&gt;/&lt;id&gt;.jpg")]
+  r2 --> files["files table"]
+  files --> url{"UPLOADS_PUBLIC_URL?"}
+  url -- "set (production)" --> pub["https://files.nanudi.com/…<br/>optimised by next/image"]
+  url -- "not set (local)" --> app["/files/… route<br/>shown as is"]
 ```
 
-Products have five photo slots (carousel banner, watch, artwork, on the wrist, second angle: `src/lib/photo-slots.ts`). Mockups (an artwork placed in a base watch photo) are drawn on the server from `assets/mockups/`. Sizes: [docs/images.md](docs/images.md).
+Products have five photo slots (carousel banner, watch, artwork, on the wrist, second angle: `src/lib/photo-slots.ts`). Mockups (an artwork placed in a base watch photo) are drawn in the admin's browser on a `<canvas>` (`src/lib/admin/mockup.ts`), then uploaded like any photo; the base photos from `assets/mockups/` are embedded in the app and served to signed-in admins only (`node scripts/embed-mockup-photos.mjs` after changing one). Sizes: [docs/images.md](docs/images.md).
 
 ## 11. The daily job
 
-`vercel.json` calls `GET /api/cron/daily` every day at 07:00 UTC, with `Authorization: Bearer CRON_SECRET`. It:
+A Cron Trigger (`wrangler.jsonc`) runs every day at 07:00 UTC; `custom-worker.ts` turns it into `GET /api/cron/daily` with `Authorization: Bearer CRON_SECRET`. It:
 
 1. Releases stock holds whose checkout expired without an event.
 2. Flags orders past their due date.
@@ -534,28 +544,27 @@ Products have five photo slots (carousel banner, watch, artwork, on the wrist, s
 |---|---|
 | Secrets | Only on the server (`server-only` imports make the build fail if browser code imports them) |
 | Admin | Password + compulsory two-factor; hashed session tokens; per-page permission checks; sign-in attempts limited; audit log |
-| Public API | Zod validation; rate limits per address (contact 5/h, newsletter 10/h, checkout 20/10 min, analytics 300/10 min) stored hashed in `rate_limits`; hidden spam field on forms |
+| Public API | Zod validation; rate limits per address (from Cloudflare's `cf-connecting-ip`, which visitors can't fake) (contact 5/h, newsletter 10/h, checkout 20/10 min, analytics 300/10 min) stored hashed in `rate_limits`; hidden spam field on forms |
 | Payments | Prices from the database; webhook signatures verified; events handled once; card data never touches the site |
 | Headers | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, strict referrer; admin pages `noindex` |
-| Uploads | Images only, 4 MB max, re-encoded by sharp; only the site's own upload URLs are accepted in forms |
+| Uploads | Images only, 4 MB max, re-encoded by the Images binding; only the site's own upload URLs are accepted in forms |
 | Data | Newsletter consent date stored; customer data export (Clientes); no tracking cookies |
 
 ## 13. Settings (environment variables)
 
-Locally in `.env.local` (copy `.env.example`); in production in Vercel → Settings → Environment Variables. Git ignores every `.env*` file except `.env.example`.
+Locally in `.env.local` (copy `.env.example`); in production in Cloudflare → Workers → nanudi → Settings, as **build variables** (marked [build]) or **runtime variables and secrets** ([CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md), D2). Git ignores every `.env*` and `.dev.vars` file except the examples. The Cloudflare resources themselves (Hyperdrive, R2, D1, Images) are **bindings** in `wrangler.jsonc`, not variables.
 
 | Variable | Needed for | Local | Production |
 |---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | Stripe return links, sitemap, share previews | `http://localhost:3000` | `https://nanudi.com` |
-| `DATABASE_URL` | Database | empty (embedded) | Neon **pooled** URL |
-| `DATABASE_URL_UNPOOLED` | Migrations at build | – | Neon direct URL (optional) |
+| `NEXT_PUBLIC_SITE_URL` [build] | Stripe return links, sitemap, share previews | `http://localhost:3000` | `https://nanudi.com` |
+| `DATABASE_URL` [build] | Migrations before each deploy; `npm run dev` | empty (embedded); an empty Postgres for `npm run preview` and tests | Neon **direct** URL (the Worker itself uses Hyperdrive) |
 | `STRIPE_SECRET_KEY` | Checkout, refunds, codes | `sk_test_…` | restricted live key `rk_live_…` |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Payment form | `pk_test_…` | `pk_live_…` |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` [build] | Payment form | `pk_test_…` | `pk_live_…` |
 | `STRIPE_WEBHOOK_SECRET` | Webhook | from `stripe listen` | from the Dashboard endpoint |
 | `ADMIN_SECRET` | Encrypting two-factor secrets and commission links | 32+ random chars | 32+ random chars, **never change** |
 | `ADMIN_SETUP_TOKEN` | Creating the first owner | any 16+ chars | 16+ random chars |
-| `CRON_SECRET` | Daily job | any | random (Vercel sends it) |
-| `BLOB_READ_WRITE_TOKEN` | Photo uploads | empty (`public/uploads/`) | set by connecting Vercel Blob |
+| `CRON_SECRET` | Daily job | any | random (the Cron Trigger sends it) |
+| `UPLOADS_PUBLIC_URL` | Address of uploaded photos | empty (served at `/files/…`) | `https://files.nanudi.com` |
 | `RESEND_API_KEY` | Email | optional | required |
 | `CONTACT_TO` | Where form messages go | your inbox | the shop's inbox |
 | `CONTACT_FROM` | Sender | empty (Resend test sender) | an address on the verified domain |
@@ -573,7 +582,7 @@ Generate a random value: `node -e "console.log(require('crypto').randomBytes(32)
    npm install
    ```
 2. **Settings:** `cp .env.example .env.local`, then set at least `ADMIN_SECRET` (32+ characters), `ADMIN_SETUP_TOKEN` and `CRON_SECRET`. Leave `DATABASE_URL` empty to use the embedded database.
-3. **Run:** `npm run dev` → http://localhost:3000 (Spanish) and http://localhost:3000/en. The first page load creates `.data/pglite`, runs the migrations and fills in the starter catalog.
+3. **Run:** `npm run dev` → http://localhost:3000 (Spanish) and http://localhost:3000/en. The first page load creates `.data/pglite`, runs the migrations and fills in the starter catalog. Uploads and other Cloudflare bindings (R2, Images) work locally too: their data lives in `.wrangler/`.
 4. **Admin:** open http://localhost:3000/admin → setup form (your `ADMIN_SETUP_TOKEN`, name, email, 12+ character password) → scan the QR code with an authenticator app → type the code.
 5. **Payments (optional):** add Stripe **test** keys (`STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), then forward the webhook and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`:
    ```sh
@@ -587,58 +596,59 @@ Useful commands:
 | Command | What |
 |---|---|
 | `npm run dev` | Development server |
-| `npm run build` / `npm start` | Production build / run it |
+| `npm run preview` | Build the Worker and run it in Cloudflare's local runtime (port 8787; needs a local Postgres, see [docs/testing.md](docs/testing.md)) |
+| `npm run deploy` | Build and deploy to Cloudflare (normally done by Workers Builds on push) |
 | `npm run typecheck` · `npm run lint` | Type and lint checks |
 | `npm test` | Unit tests |
-| `npm run test:site` | Browser + smoke tests against a fresh production build ([docs/testing.md](docs/testing.md)) |
+| `npm run test:site` | Browser + smoke tests against the built Worker and an empty Postgres ([docs/testing.md](docs/testing.md)) |
+| `npm run cf-typegen` | Regenerate binding types after changing `wrangler.jsonc` |
 | `npm run db:generate` | New migration after editing `schema.ts` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` |
 
-**Start over:** stop the dev server and delete `.data/`. **After pulling new migrations**, restart `npm run dev`: migrations run when the server first connects. Only one `next dev` can run per folder.
+**Start over:** stop the dev server and delete `.data/` (and `.wrangler/` for local uploads). **After pulling new migrations**, restart `npm run dev`: migrations run when the server first connects. Only one `next dev` can run per folder.
 
 ## 15. Setup: production
 
-Production runs on **Vercel** with Neon Postgres, Vercel Blob and Resend. The full checklist, in order, is [GO_LIVE.md](GO_LIVE.md). In short:
+Production runs on **Cloudflare Workers** with Neon Postgres (through Hyperdrive), R2, D1, the Images binding and Resend. The step-by-step guide with commands is [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md); the full launch checklist is [GO_LIVE.md](GO_LIVE.md). In short:
 
 ```mermaid
 flowchart TD
-  a["1. Vercel project from GitHub<br/>(Pro plan: commercial use)"] --> b["2. Domain nanudi.com"]
-  b --> c["3. Neon Postgres<br/>DATABASE_URL (+ backups)"]
-  c --> d["4. Vercel Blob<br/>BLOB_READ_WRITE_TOKEN"]
-  d --> e["5. Secrets: ADMIN_SECRET, ADMIN_SETUP_TOKEN,<br/>CRON_SECRET, NEXT_PUBLIC_SITE_URL"]
-  e --> f["6. Resend: verify domain,<br/>RESEND_API_KEY, CONTACT_TO/FROM"]
+  a["1. Cloudflare account<br/>Workers Paid ($5/month)"] --> b["2. nanudi.com on Cloudflare"]
+  b --> c["3. Neon Postgres (+ backups)<br/>→ Hyperdrive, caching off"]
+  c --> d["4. R2 buckets (uploads → files.nanudi.com,<br/>page cache) + D1 for cache tags"]
+  d --> e["5. IDs in wrangler.jsonc"]
+  e --> f["6. Workers Builds from GitHub:<br/>build variables + secrets"]
   f --> g["7. Deploy<br/>build log: db:migrate up to date"]
   g --> h["8. /admin: owner account + two-factor"]
   h --> i["9. Stripe live: keys, webhook (6 events),<br/>tax registration, payment methods, domain"]
   i --> j["10. Real purchase + refund,<br/>Ajustes → Sistema all ✅"]
 ```
 
-Every push to `main` deploys. The build runs the database migrations first (`npm run build` = `db-migrate.mjs` + `next build`), so a migration error stops the deploy before anything changes.
-
-**Alternative:** Cloudflare Workers (about $5/month instead of about $20), on the `cloudflare_deploy` branch. It needs code changes first; the plan is in [CLOUDFLARE_DEPLOY.md](https://github.com/salcocer/art-watch-store/blob/cloudflare_deploy/CLOUDFLARE_DEPLOY.md).
+Every push to `main` deploys. The build runs the database migrations first (`npm run build` = `db-migrate.mjs` + `next build`, then OpenNext bundles the Worker), so a migration error stops the deploy before anything changes.
 
 ## 16. Tests and CI
 
 | Suite | Command | Count | Covers |
 |---|---|---|---|
-| Unit | `npm test` | 43 | Migrations and seeding (new, existing and re-run databases), rate limits, passwords, two-factor, encryption, validation, collection rules, upload URLs vs `next/image` |
+| Unit | `npm test` | 52 | Migrations and seeding (new, existing and re-run databases), rate limits (incl. Cloudflare's address header), passwords, two-factor, encryption, validation, collection rules, upload addresses vs `next/image` |
 | Smoke | `npm run test:smoke` | 27 | Every sitemap page in both languages, headers, SEO files, image optimisation, every public API, signed webhooks, the daily job |
-| Browser | `npm run test:e2e` | 14 | Cart to payment page (desktop and phone), English shop, forms; admin from first account and two-factor to a photo upload shown on the shop |
+| Browser | `npm run test:e2e` | 15 | Cart to payment page (desktop and phone), English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a mockup drawn in the browser |
 
-GitHub Actions runs all three on every push to `main` and `cloudflare_deploy`: the site tests twice, with the embedded database and with a real Postgres. Details: [docs/testing.md](docs/testing.md).
+GitHub Actions runs all three on every push: the site tests against the built Worker in Cloudflare's local runtime (workerd), with a real Postgres behind its Hyperdrive binding. Details: [docs/testing.md](docs/testing.md).
 
 ## 17. When something goes wrong
 
 | Symptom | Look at |
 |---|---|
-| Anything in production | Vercel → project → Logs; Admin → Ajustes → Sistema (every row should be ✅) |
+| Anything in production | Cloudflare → Workers → nanudi → Logs; Admin → Ajustes → Sistema (every row should be ✅) |
 | Paid but no order in the panel | Stripe → Developers → Webhooks → the endpoint's recent deliveries; `webhook_events.error` in the database; is `STRIPE_WEBHOOK_SECRET` the endpoint's secret? |
 | VAT shows €0 | Stripe → Tax → Registrations ([docs/stripe.md](docs/stripe.md)) |
 | Apple Pay / Google Pay missing | Stripe → Settings → Payment method domains |
 | Forms say "offline" | `RESEND_API_KEY` / `CONTACT_TO` not set |
-| Uploaded photo doesn't show on the shop | `BLOB_READ_WRITE_TOKEN`; `images.remotePatterns` in `next.config.ts` matches the upload host |
+| Uploaded photo doesn't show on the shop | The `UPLOADS` binding and bucket; `UPLOADS_PUBLIC_URL` matches the bucket's custom domain, and `images.remotePatterns` in `next.config.ts` allows it |
+| Pages fail with a database error | The `HYPERDRIVE` binding's ID in `wrangler.jsonc`; Hyperdrive → the config's connection to Neon |
 | An admin change doesn't show on the shop | The save action must call `revalidateTag` for `catalog` or `content` |
-| A new page or table is missing locally | Restart `npm run dev` (migrations run on first connection) |
+| A new page or table is missing locally | Restart `npm run dev` (migrations run on first connection). Still missing: delete `.next/dev/cache` (cached content) |
 | "Too many attempts" | Rate limits: wait (15 min for sign-in, up to an hour for forms) |
 | Locked out of two-factor | Another owner resets it in Ajustes → Equipo; if `ADMIN_SECRET` changed, everyone sets up two-factor again |
 | Build fails at `db:migrate` | The migration's SQL against the production database; fix and push again (nothing was deployed) |

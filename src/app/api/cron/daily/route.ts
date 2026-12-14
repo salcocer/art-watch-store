@@ -7,7 +7,8 @@ import { eur, orderNumber } from "@/lib/admin/format";
 import { euDistanceSales } from "@/lib/admin/metrics";
 import { jsonError } from "@/lib/http";
 
-// Runs every morning (vercel.json). Vercel sends "Authorization: Bearer <CRON_SECRET>".
+// Runs every morning: the Cron Trigger in wrangler.jsonc calls it from custom-worker.ts
+// with "Authorization: Bearer <CRON_SECRET>".
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return jsonError("Unauthorized", 401);

@@ -296,7 +296,7 @@ This is P3: content changes less often than orders and products, and a headless 
 - **Sources:** where buyers come from (Instagram, TikTok, search, newsletter).
 - **Checkout:** the embedded form is tagged `custom_embedded_web_0001`, so Stripe's Dashboard can report its conversion separately.
 
-Traffic numbers can come from a privacy-friendly analytics tool (for example Vercel Web Analytics); sales come from the orders in the database.
+Traffic numbers can come from a privacy-friendly analytics tool (for example Cloudflare Web Analytics); sales come from the orders in the database.
 
 ---
 
@@ -333,9 +333,9 @@ The panel needs pieces the site doesn't have yet:
 
 | Need | Why | Suggested option |
 | --- | --- | --- |
-| **Database** | Orders, stock, commissions, messages, products and the audit log need to be stored and edited | Postgres (for example Neon or Supabase, both work with Vercel) with a typed query layer such as Drizzle |
+| **Database** | Orders, stock, commissions, messages, products and the audit log need to be stored and edited | Postgres (for example Neon, through Cloudflare Hyperdrive) with a typed query layer such as Drizzle |
 | **Login** | Admin accounts, two-factor, roles | A hosted auth service (for example Clerk) or Auth.js |
-| **File storage** | Product photos, finished-watch photos, sketches, reference images | Vercel Blob or S3-compatible storage |
+| **File storage** | Product photos, finished-watch photos, sketches, reference images | Cloudflare R2 (S3-compatible) |
 | **Webhook that saves** | The existing Stripe webhook writes orders to the database instead of only logging them, safely when Stripe sends an event twice or out of order | Extend `src/app/api/stripe/webhook/route.ts` |
 | **Catalog from the database** | So edits in the panel reach the site without a deploy | The site reads products from the database and is refreshed when the panel saves (on-demand revalidation in Next.js) |
 | **Wider Stripe permissions** | Refunds, promo codes and payment links from the panel | Add those permissions to the restricted live key |
