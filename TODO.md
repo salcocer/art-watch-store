@@ -4,7 +4,7 @@ Work for after launch. **Before launch, follow [GO_LIVE.md](GO_LIVE.md).** How-t
 
 ## 1. Not built yet
 
-- [ ] **Automated tests.** There are none. Priorities: the webhook (duplicate and out-of-order events), stock holds under concurrent checkouts, refunds, and the commission payment flow.
+- [ ] **More automated tests** ([docs/testing.md](docs/testing.md)). Not covered yet: webhook handling of real payment events (paid, expired, refunded, out of order), stock holds under concurrent checkouts, refunds, and the commission payment flow.
 - [ ] **Shipping labels**: connect a shipping service (Packlink, Sendcloud or Correos) once you choose a carrier. Tracking numbers and links already work.
 - [ ] **Invoices**: issue them from Stripe or your accounting software. Building them into the panel would bring in Spain's Verifactu rules.
 - [ ] **Commission refunds**: the order page refunds the deposit payment; refund a balance payment from the Stripe Dashboard (it's a separate payment).

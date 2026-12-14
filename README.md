@@ -67,6 +67,7 @@ npm run dev          # http://localhost:3000 (Spanish) and http://localhost:3000
 npm run build
 npm run lint
 npm run typecheck
+npm test             # unit tests; npm run test:site for the smoke and browser tests (docs/testing.md)
 ```
 
 For payments, copy `.env.example` to `.env.local` and add your Stripe **test** keys. Then forward Stripe's webhook with the [Stripe CLI](https://docs.stripe.com/stripe-cli):

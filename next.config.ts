@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     "/api/admin/mockup": ["./assets/mockups/**"],
     "/**": ["./drizzle/**"],
   },
+  // Photos uploaded in the admin panel live on Vercel Blob (src/lib/admin/storage.ts).
+  // next/image only optimises remote images from hosts listed here.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/nanudi/**" }],
+  },
   experimental: {
     agentUpgrade: "security",
   },
