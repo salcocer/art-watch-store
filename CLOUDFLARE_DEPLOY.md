@@ -6,9 +6,9 @@ Nanudi runs on Cloudflare Workers, through the [OpenNext adapter](https://openne
 
 | Part | What | State |
 |---|---|---|
-| A | Cloudflare account and resources (database, buckets, domain) | **To do** (needs the business's Cloudflare account) |
+| A | Cloudflare account and resources | ✅ Mostly done: Workers Paid, D1 (`nanudi-db`, `nanudi-next-tags`), R2 buckets. Left: the domain and `files.nanudi.com` |
 | B | Code changes | ✅ Done on `cloudflare_deploy` |
-| C | Tests on Cloudflare's runtime, in CI | ✅ Done: 52 unit, 27 smoke and 15 browser tests pass in workerd with real Postgres |
+| C | Tests on Cloudflare's runtime, in CI | ✅ Done: 62 unit tests on real local D1; 27 smoke and 15 browser tests against the Worker in workerd |
 | D | First deploy | **To do** (after A) |
 | E | Checks on the live site | **To do** (after D) |
 
@@ -19,7 +19,7 @@ What's left before merging `cloudflare_deploy` into `main`: nothing in the code.
 | Before (Vercel) | Now (Cloudflare) | Where in the code |
 |---|---|---|
 | Vercel Functions run the app | A Worker built with OpenNext | `wrangler.jsonc`, `open-next.config.ts`, `custom-worker.ts` |
-| One Postgres connection shared by every request | A client per request, through **Hyperdrive** (prepared statements on). `npm run dev` still uses the embedded PGlite | `src/db/index.ts` |
+| Postgres (Neon) through a connection pool | **Cloudflare D1** (SQLite) through the `DB` binding, also for `npm run dev` (a local copy in `.wrangler/`). No transactions on D1: stock holds are single conditional statements, and paid orders are written in two atomic batches | `src/db/`, `drizzle/`, `src/lib/stripe.ts`, `src/lib/orders.ts` |
 | Vercel Blob stores uploads | **R2** (`UPLOADS` binding). Served at `/files/<key>` by the app, or at `files.nanudi.com` when `UPLOADS_PUBLIC_URL` is set | `src/lib/admin/storage.ts`, `src/lib/uploads.ts`, `src/app/files/[...key]/route.ts` |
 | `sharp` resizes uploads | The **Images binding** | `src/lib/admin/storage.ts` |
 | `sharp` + files on disk draw mockups | The admin's **browser** (`<canvas>`); the base photos are embedded and served to signed-in admins only | `src/lib/admin/mockup.ts`, `src/app/api/admin/mockup-base/[file]/route.ts`, `scripts/embed-mockup-photos.mjs` |
@@ -28,7 +28,7 @@ What's left before merging `cloudflare_deploy` into `main`: nothing in the code.
 | `next/image` on Vercel | The Images binding. Uploads served at `/files/…` are shown as they are (already resized) | `src/components/media.tsx`, `next.config.ts` |
 | Stripe on Node's `https` | Stripe's fetch client; webhook signatures with Web Crypto | `src/lib/stripe.ts`, `src/app/api/stripe/webhook/route.ts` |
 | Visitor address from `x-forwarded-for` | From `cf-connecting-ip` (set by Cloudflare, can't be faked), for rate limits, sign-in limits and sessions | `src/lib/http.ts` |
-| Ajustes → Sistema checked Vercel settings | Checks the R2, Images and Hyperdrive bindings | `src/app/admin/(panel)/settings/system/page.tsx` |
+| Ajustes → Sistema checked Vercel settings | Checks the D1, R2 and Images bindings | `src/app/admin/(panel)/settings/system/page.tsx` |
 
 The Worker is about 2.3 MiB compressed (limit: 10 MiB on the paid plan).
 
@@ -36,41 +36,25 @@ The Worker is about 2.3 MiB compressed (limit: 10 MiB on the paid plan).
 
 | Service | Price | Expected for Nanudi |
 |---|---|---|
-| Workers Paid plan | $5/month per account: 10M requests and 30M CPU-ms included. Includes Hyperdrive, Durable Objects and D1 allowances. | $5 |
+| Workers Paid plan | $5/month per account: 10M requests and 30M CPU-ms included. Includes D1 (5 GB, 25 billion row reads a month) and Durable Objects. | $5 |
 | R2 (photos and page cache) | 10 GB free, then $0.015/GB-month. No download fees. | $0 |
 | Images (uploads and `next/image`) | 5,000 unique transformations a month included, then $0.50 per 1,000 | $0 at launch. Check the usage after the first month. |
-| Neon Postgres | Free tier to start | $0 |
 | **Total** | | **about $5/month** |
 
 ---
 
 ## Part A: Accounts and resources
 
-Use a Cloudflare account owned by the business, and log in on your computer with `npx wrangler login` (`npx wrangler whoami` shows which account you're using).
+On "Alealcocer08@gmail.com's Account" (`npx wrangler whoami` shows which account Wrangler uses).
 
-- [ ] **A1. Workers Paid plan.** Dashboard → Workers & Pages → Plans → Workers Paid ($5/month).
-- [ ] **A2. Domain on Cloudflare.** Add `nanudi.com` to the account and switch the nameservers at the registrar, or transfer the domain to Cloudflare Registrar. The photo domain (A5) and the site's domain (D3) both need it.
-- [ ] **A3. Postgres database.** Create a Neon project in the EU (Frankfurt). Copy the **direct** connection string, not the pooled `-pooler` one: Hyperdrive does the pooling. Turn on backups.
-- [ ] **A4. Hyperdrive**, with query caching **off** (cached reads would show stale stock and orders for up to 60 seconds):
-  ```bash
-  npx wrangler hyperdrive create nanudi-db --connection-string="<NEON DIRECT URL>" --caching-disabled
-  ```
-  Put the `id` it prints in `wrangler.jsonc`, in place of `REPLACE_WITH_HYPERDRIVE_ID`.
-- [ ] **A5. R2 bucket for uploaded photos:**
-  ```bash
-  npx wrangler r2 bucket create nanudi-uploads --location weur
-  ```
-  Then in the dashboard: R2 → `nanudi-uploads` → Settings → Public access → **Custom domain** → `files.nanudi.com`. Don't use the `r2.dev` address in production: it's rate-limited.
-- [ ] **A6. R2 bucket for the page cache** (private):
-  ```bash
-  npx wrangler r2 bucket create nanudi-next-cache --location weur
-  ```
-- [ ] **A7. D1 database for cache tags:**
-  ```bash
-  npx wrangler d1 create nanudi-next-tags
-  ```
-  Put the `database_id` it prints in `wrangler.jsonc`, in place of `REPLACE_WITH_D1_ID`. Commit both IDs (they aren't secrets).
-- [ ] **A8. Resend.** Verify `nanudi.com` and create an API key. With the domain on Cloudflare, Resend can add its DNS records for you.
+- [x] **A1. Workers Paid plan.**
+- [ ] **A2. Domain on Cloudflare.** Add `nanudi.com` to the account and switch the nameservers at the registrar (Squarespace Domains, formerly Google Domains). It's live on **Shopify** today and its email runs through **hostedemail.com**: before switching, check Cloudflare imported the Shopify records (`@` A and `www` CNAME) and the email ones (MX `mx.nanudi.com.cust.b.hostedemail.com`, TXT `v=spf1 include:_spf.hostedemail.com ~all`). Switching nameservers changes nothing visible; the site moves only in D3.
+- [x] **A3. Database:** D1 `nanudi-db` (Western Europe), binding `DB`. Backups: D1 Time Travel keeps 30 days (`npx wrangler d1 time-travel info nanudi-db`).
+- [x] **A4. R2 bucket for uploaded photos:** `nanudi-uploads` (Western Europe).
+  - [ ] Once A2 is done: R2 → `nanudi-uploads` → Settings → Public access → **Custom domain** → `files.nanudi.com`, then set `UPLOADS_PUBLIC_URL=https://files.nanudi.com` (D2). Until then the site serves photos itself at `/files/…`. Don't use the `r2.dev` address in production: it's rate-limited.
+- [x] **A5. R2 bucket for the page cache:** `nanudi-next-cache`.
+- [x] **A6. D1 database for cache tags:** `nanudi-next-tags`.
+- [ ] **A7. Resend.** Verify `nanudi.com` and create an API key. With the domain on Cloudflare, Resend can add its DNS records for you.
 
 ## Part B: Code changes ✅
 
@@ -83,7 +67,7 @@ Done; see [What changed](#what-changed). Two things to know when working on the 
 
 The same three suites as before, now against the Worker in Cloudflare's local runtime: [docs/testing.md](docs/testing.md). CI runs them on every push. By hand, before the first deploy:
 
-- [ ] **The whole site locally:** a local Postgres (docs/testing.md), then `npm run preview` (port 8787). Browse, sign in to `/admin`, upload a photo, make a mockup.
+- [ ] **The whole site locally:** `npm run db:migrate`, then `npm run preview` (port 8787). Browse, sign in to `/admin`, upload a photo, make a mockup.
 - [ ] **A full test payment:** with `stripe listen --forward-to localhost:8787/api/stripe/webhook` and the test card `4242 4242 4242 4242`: the order appears in Admin → Pedidos and stock goes down; then refund it.
 - [ ] **The Cron Trigger:** `npx wrangler dev --test-scheduled`, then open `http://localhost:8787/__scheduled`.
 
@@ -91,14 +75,15 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
 
 - [ ] **D1. Workers Builds** (deploys on every push): dashboard → Workers & Pages → Create → Import a repository → `salcocer/art-watch-store`.
   - Production branch: `main` once `cloudflare_deploy` is merged; until then, build `cloudflare_deploy` as a preview.
-  - Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx opennextjs-cloudflare deploy` (it also creates the D1 cache table and fills the page cache).
+  - Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx wrangler d1 migrations apply nanudi-db --remote && npx opennextjs-cloudflare deploy` (database migrations first; the OpenNext deploy also creates the cache-tag table and fills the page cache).
+  - The build's API token needs **D1 Edit** for the migrations; if the first deploy fails on permissions, edit the token under Settings → Build.
+  - From your computer instead: `npm run deploy` does the same three steps.
 - [ ] **D2. Variables.** Cloudflare separates what the build needs from what the running site needs:
 
   | Variable | Build variables | Runtime (Settings → Variables and Secrets) |
   |---|---|---|
   | `NEXT_PUBLIC_SITE_URL` = `https://nanudi.com` | ✅ (built into the pages) | ✅ |
   | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | ✅ | ✅ |
-  | `DATABASE_URL` (Neon direct URL: migrations before each deploy) | ✅ | |
   | `UPLOADS_PUBLIC_URL` = `https://files.nanudi.com` | | ✅ |
   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (secrets) | | ✅ |
   | `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN`, `CRON_SECRET` (secrets) | | ✅ |
@@ -121,4 +106,4 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
 ## Sources
 
 - OpenNext for Cloudflare: [get started](https://opennext.js.org/cloudflare/get-started), [caching](https://opennext.js.org/cloudflare/caching), [custom worker](https://opennext.js.org/cloudflare/howtos/custom-worker), [databases](https://opennext.js.org/cloudflare/howtos/db), [environment variables](https://opennext.js.org/cloudflare/howtos/env-vars), [images](https://opennext.js.org/cloudflare/howtos/image), [Stripe](https://opennext.js.org/cloudflare/howtos/stripeAPI)
-- Cloudflare: [Hyperdrive with Postgres.js](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/postgres-js/), [Hyperdrive query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/), [Hyperdrive pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing), [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/), [Images pricing](https://developers.cloudflare.com/images/pricing), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [node:crypto in Workers](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/)
+- Cloudflare: [D1](https://developers.cloudflare.com/d1/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/), [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/), [Images pricing](https://developers.cloudflare.com/images/pricing), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [node:crypto in Workers](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/)

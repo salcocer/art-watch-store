@@ -4,7 +4,7 @@ The store's back office, at `/admin`. What each area is for and why is in [admin
 
 ## Run it locally
 
-Nothing to install: without `DATABASE_URL`, the panel uses an embedded Postgres in `.data/pglite` (ignored by git). It's created, migrated and filled with the catalog, blog and policy pages the first time a page loads.
+Nothing to install: `npm run dev` uses a local copy of the D1 database in `.wrangler/` (ignored by git). `npm run dev` applies the migrations first, and the catalog, blog and policy pages are filled in the first time a page loads.
 
 1. In `.env.local`, set `ADMIN_SECRET` (32+ random characters), `ADMIN_SETUP_TOKEN` and `CRON_SECRET`. Generate values with:
 
@@ -16,13 +16,13 @@ Nothing to install: without `DATABASE_URL`, the panel uses an embedded Postgres 
 3. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…) and type the code. Everyone sets this up before entering the panel.
 4. For orders to arrive, forward Stripe's events (see [Stripe events](#stripe-events)).
 
-To start over locally, stop the dev server and delete `.data/`.
+To start over locally, stop the dev server and delete `.wrangler/`.
 
 ## Deploy (Cloudflare)
 
 The site runs on Cloudflare Workers; the full walk-through, with commands, is [CLOUDFLARE_DEPLOY.md](../CLOUDFLARE_DEPLOY.md). For the admin panel specifically:
 
-1. **Database.** Neon Postgres, connected through Hyperdrive (caching off). `DATABASE_URL` (Neon's direct URL) is a *build* variable: the build applies the migrations before anything is deployed. The catalog, blog and policies are copied in on first use. Turn on daily backups in Neon.
+1. **Database.** Cloudflare D1 (`nanudi-db`, binding `DB`). `npm run deploy` applies the migrations (`npm run db:migrate:remote`) before deploying the new code. D1 keeps 30 days of history (Time Travel) for restores. The catalog, blog and policies are copied in on first use.
 2. **Photos.** The R2 bucket `nanudi-uploads` (binding `UPLOADS`), public at `files.nanudi.com`; set `UPLOADS_PUBLIC_URL=https://files.nanudi.com`. The Images binding resizes every upload.
 3. **Secrets.** Set `ADMIN_SECRET` (never change it afterwards, or everyone must set up two-factor again), `ADMIN_SETUP_TOKEN`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` (`https://nanudi.com`, also as a build variable).
 4. **Email.** Set `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` (a sender on a domain verified in Resend). Without them nothing breaks, but customers don't get shipping or commission emails and the team doesn't get alerts.
@@ -80,7 +80,7 @@ Checkout holds limited pieces for 31 minutes. If the shopper pays, the hold beco
 
 ## Notes
 
-- Order numbers (#1001…) can skip numbers: Postgres reserves them in batches. They're not invoice numbers.
+- Order numbers (#1001…) aren't invoice numbers.
 - Base watch photos and the measured dial outline used by the mockup generator are in `assets/mockups/`.
 - `src/db/seed-data/catalog.ts`, `src/content/blog.ts` and `src/content/policies.ts` are only the starting content for an empty database. After that, edit in the panel.
 - After changing `src/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`.

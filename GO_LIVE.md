@@ -25,13 +25,14 @@ Everything left before nanudi.com opens, in order. Tick items off as you go. How
 
 The site runs on Cloudflare Workers. Step by step, with the exact commands: [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md), Parts A and D.
 
-- [ ] **Workers Paid plan** ($5/month) on the business's Cloudflare account.
+- [x] **Workers Paid plan** ($5/month).
 - [ ] **Domain.** `nanudi.com` on Cloudflare (nameservers or Cloudflare Registrar). Pick one main address (with or without `www`) and redirect the other to it.
-- [ ] **Database.** Neon Postgres in the EU, with backups on; connect it through **Hyperdrive with caching off** and put the Hyperdrive ID in `wrangler.jsonc`.
-- [ ] **Storage.** R2 buckets `nanudi-uploads` (public at `files.nanudi.com`) and `nanudi-next-cache`; D1 database `nanudi-next-tags` (its ID in `wrangler.jsonc`).
+- [x] **Database.** Cloudflare D1 `nanudi-db` (Western Europe), ID in `wrangler.jsonc`. Backups: D1 Time Travel keeps 30 days.
+- [x] **Storage.** R2 buckets `nanudi-uploads` and `nanudi-next-cache`; D1 database `nanudi-next-tags` for cache tags.
+- [ ] **Photo domain.** Once `nanudi.com` is on Cloudflare: R2 → `nanudi-uploads` → Custom domain `files.nanudi.com`.
 - [ ] **Email.** Create a Resend account and verify `nanudi.com` (DNS records); keep `RESEND_API_KEY`, `CONTACT_TO` and `CONTACT_FROM` for the next step.
 - [ ] **Deploys from GitHub** (Workers Builds) with the build variables and runtime secrets from CLOUDFLARE_DEPLOY.md, step D2. `ADMIN_SECRET`: 32+ random characters, never change it later. `UPLOADS_PUBLIC_URL=https://files.nanudi.com`.
-- [ ] **Deploy**, then check the build log says `db:migrate: up to date`.
+- [ ] **Deploy**, then check the deploy log shows the D1 migrations applied (or "No migrations to apply").
 - [ ] **First account.** Open `/admin`, create the owner account with the setup token, set up two-factor, and invite the team (Ajustes → Equipo).
 
 ## 4. Stripe live mode

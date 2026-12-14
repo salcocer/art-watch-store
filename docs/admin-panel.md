@@ -333,7 +333,7 @@ The panel needs pieces the site doesn't have yet:
 
 | Need | Why | Suggested option |
 | --- | --- | --- |
-| **Database** | Orders, stock, commissions, messages, products and the audit log need to be stored and edited | Postgres (for example Neon, through Cloudflare Hyperdrive) with a typed query layer such as Drizzle |
+| **Database** | Orders, stock, commissions, messages, products and the audit log need to be stored and edited | Cloudflare D1 (SQLite) with a typed query layer such as Drizzle |
 | **Login** | Admin accounts, two-factor, roles | A hosted auth service (for example Clerk) or Auth.js |
 | **File storage** | Product photos, finished-watch photos, sketches, reference images | Cloudflare R2 (S3-compatible) |
 | **Webhook that saves** | The existing Stripe webhook writes orders to the database instead of only logging them, safely when Stripe sends an event twice or out of order | Extend `src/app/api/stripe/webhook/route.ts` |

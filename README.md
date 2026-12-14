@@ -14,7 +14,7 @@ The site runs before any keys are set up: the cart works, checkout says it opens
 | Languages | `[lang]` route + `src/proxy.ts` | `src/i18n` | Spanish at `/`, English at `/en`; all text lives in `es.ts` and `en.ts` |
 | Payments | Stripe Checkout and webhooks | `src/lib/stripe.ts` | Stripe's hosted payment page in the shopper's language, and a webhook that confirms paid orders |
 | Forms | Resend (optional) | `src/lib/mail.ts` | Contact, bespoke and newsletter forms email you |
-| Database | Postgres + Drizzle | `src/db/` | Products, collections, orders, stock, commissions, content; edited in `/admin` |
+| Database | Cloudflare D1 (SQLite) + Drizzle | `src/db/` | Products, collections, orders, stock, commissions, content; edited in `/admin` |
 | Cart | `useSyncExternalStore` + `localStorage` | `src/lib/cart.ts` | Lives in the browser, survives reloads; also remembers recently viewed products |
 | Hosting | Cloudflare Workers | OpenNext | Runs the site and its API routes ([CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md)) |
 | Tooling | ESLint, TypeScript 6, GitHub Actions, Node 22 | `.github/workflows/ci.yml` | Type-check, lint and build on every pull request and push to `main` |
@@ -65,7 +65,7 @@ You need Node.js 20.9 or newer (22 recommended).
 npm install
 npm run dev          # http://localhost:3000 (Spanish) and http://localhost:3000/en
 npm run build
-npm run preview      # the site in Cloudflare's local runtime (needs a local Postgres: docs/testing.md)
+npm run preview      # the site in Cloudflare's local runtime (port 8787)
 npm run lint
 npm run typecheck
 npm test             # unit tests; npm run test:site for the smoke and browser tests (docs/testing.md)
@@ -87,7 +87,6 @@ If the Stripe CLI is logged in to another account, add `--api-key sk_test_...` s
 | `STRIPE_SECRET_KEY` | API routes only | `sk_test_...` until launch |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Checkout page | `pk_test_...` until launch. Public by design |
 | `STRIPE_WEBHOOK_SECRET` | Webhook route | `whsec_...`: from `stripe listen` locally, from the dashboard endpoint in production |
-| `DATABASE_URL` | Migrations, `npm run dev` | Neon's direct URL as a build variable (migrations run before each deploy; the Worker connects through Hyperdrive); empty locally (embedded database in `.data/`) |
 | `ADMIN_SECRET`, `ADMIN_SETUP_TOKEN` | Admin panel | Encrypts two-factor secrets; creates the first owner account |
 | `UPLOADS_PUBLIC_URL` | Admin panel | Public address of the R2 bucket with uploaded photos (`https://files.nanudi.com`) |
 | `CRON_SECRET` | Daily job | Protects `/api/cron/daily` |

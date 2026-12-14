@@ -28,7 +28,7 @@ Related: [GO_LIVE.md](GO_LIVE.md) (launch checklist) · [docs/stripe.md](docs/st
 
 ## 1. Overview
 
-Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. It runs on **Cloudflare Workers** (through the OpenNext adapter). Data lives in Postgres (Neon, reached through Hyperdrive). Stripe takes payments, Resend sends email, and R2 stores photos uploaded in the admin panel.
+Nanudi is a single Next.js app: the shop (Spanish and English), its API, and the team's admin panel all run in the same deployment. It runs on **Cloudflare Workers** (through the OpenNext adapter). Data lives in **Cloudflare D1** (SQLite). Stripe takes payments, Resend sends email, and R2 stores photos uploaded in the admin panel.
 
 ```mermaid
 flowchart LR
@@ -43,8 +43,7 @@ flowchart LR
     cron["Cron Trigger, 07:00 UTC"]
   end
 
-  hyper["Hyperdrive<br/>connection pool"]
-  db[("Postgres<br/>Neon")]
+  db[("D1<br/>shop database")]
   blob[("R2<br/>uploaded photos")]
   images["Images binding<br/>resizing"]
   stripe["Stripe<br/>payments · tax · receipts"]
@@ -55,10 +54,9 @@ flowchart LR
   shopper -- "forms, checkout, analytics" --> api
   team -- "uploads, exports" --> api
   team --> actions
-  pages --> hyper
-  api --> hyper
-  actions --> hyper
-  hyper --> db
+  pages --> db
+  api --> db
+  actions --> db
   api -- "create checkout" --> stripe
   actions -- "refunds, codes, quotes" --> stripe
   shopper -- "card details, in Stripe's iframe" --> stripe
@@ -74,7 +72,7 @@ What stays where:
 
 | Data | Lives in | Why |
 |---|---|---|
-| Catalog, orders, stock, customers' messages, content, team accounts | Postgres | One source of truth, edited in the admin panel |
+| Catalog, orders, stock, customers' messages, content, team accounts | Cloudflare D1 (`nanudi-db`) | One source of truth, edited in the admin panel |
 | The cart | The shopper's browser (`localStorage`) | No account needed; prices are always recomputed on the server |
 | Card details | Stripe only | The site never sees them (Stripe's iframe) |
 | Uploaded photos | Cloudflare R2 (a local copy in `.wrangler/` during development) | Files don't belong in the database |
@@ -87,12 +85,12 @@ What stays where:
 | Framework | [Next.js](https://nextjs.org) App Router, Turbopack | 16.5 (read `node_modules/next/dist/docs/` before changing framework code: APIs differ from older versions) |
 | UI | React, plain CSS (`src/app/globals.css`, `src/app/admin/admin.css`), Montserrat via `next/font` | React 19.3, no CSS framework |
 | Language | TypeScript, strict | 6.0 |
-| Database | PostgreSQL, through [Drizzle ORM](https://orm.drizzle.team) | Neon in production; [PGlite](https://pglite.dev) (Postgres in WebAssembly) locally |
+| Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite), through [Drizzle ORM](https://orm.drizzle.team) | A local copy in `.wrangler/` for development and tests |
 | Validation | [Zod](https://zod.dev) | Every API body (`src/lib/schemas.ts`) |
 | Payments | [Stripe](https://stripe.com): Checkout Sessions with the embedded form, Stripe Tax, promotion codes | `stripe` 23, `@stripe/react-stripe-js` 8 |
 | Email | [Resend](https://resend.com) HTTP API | `src/lib/mail.ts` |
 | Files | [Cloudflare R2](https://developers.cloudflare.com/r2/), resized by the [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) | |
-| Hosting | [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [OpenNext](https://opennext.js.org/cloudflare); Hyperdrive, R2, D1, Durable Objects, Cron Triggers | Workers Paid plan ($5/month); setup in [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) |
+| Hosting | [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [OpenNext](https://opennext.js.org/cloudflare); D1, R2, Durable Objects, Cron Triggers | Workers Paid plan ($5/month); setup in [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) |
 | Tests | [Vitest](https://vitest.dev) (unit, smoke), [Playwright](https://playwright.dev) (browser) | [docs/testing.md](docs/testing.md) |
 | CI | GitHub Actions | `.github/workflows/ci.yml` |
 
@@ -121,15 +119,16 @@ src/
 ├── content/                     Starter blog posts and policy pages (copied into the database once)
 ├── db/
 │   ├── schema.ts                Every table
-│   ├── index.ts                 Connection (Postgres or PGlite), migrations, seed
+│   ├── index.ts                 getDb(): the D1 binding, seeded on first use
+│   ├── batch.ts                 Batches and chunks (D1: no transactions, 100 values per statement)
 │   ├── seed.ts  seed-data/      Starter catalog
 ├── i18n/                        es.ts, en.ts dictionaries; config
 ├── lib/                         Server and shared logic (catalog, cart, stripe, orders, mail, rate limits…)
 │   └── admin/                   Sessions, permissions, crypto, storage, notifications, metrics
 └── proxy.ts                     Runs before every page: languages, admin redirect
 drizzle/                         SQL migrations + journal
-scripts/                         db-migrate.mjs (runs before every build), test-server.mjs, embed-mockup-photos.mjs
-wrangler.jsonc                   The Worker: bindings (Hyperdrive, R2, D1, Images), Cron Trigger
+scripts/                         test-server.mjs, embed-mockup-photos.mjs
+wrangler.jsonc                   The Worker: bindings (D1, R2, Images), Cron Trigger
 open-next.config.ts              Next's cache on Cloudflare (R2, D1, Durable Object)
 custom-worker.ts                 OpenNext's Worker + the daily Cron Trigger
 cloudflare-env.d.ts              Binding types (`npm run cf-typegen`)
@@ -185,7 +184,7 @@ sequenceDiagram
   participant V as Visitor
   participant P as Shop page
   participant C as Cache (catalog / content)
-  participant D as Postgres
+  participant D as D1
   participant A as Admin
   V->>P: GET /products/sora
   P->>C: getCatalog()
@@ -221,26 +220,28 @@ The cart is client-side (`src/lib/cart.ts`), saved in `localStorage` with a rand
 ```mermaid
 flowchart LR
   code["App code<br/>getDb()"] --> drizzle["Drizzle ORM<br/>schema.ts"]
-  drizzle -->|"on Cloudflare: a client per request"| hyper["Hyperdrive<br/>(pooling, caching off)"] --> pg[("Postgres<br/>Neon")]
-  drizzle -->|"npm run dev, DATABASE_URL set"| pg
-  drizzle -->|"npm run dev, no DATABASE_URL"| pglite[("PGlite<br/>.data/pglite")]
+  drizzle -->|"on Cloudflare"| d1[("D1 nanudi-db<br/>Western Europe")]
+  drizzle -->|"npm run dev / preview / tests"| local[("Local copy of D1<br/>.wrangler/")]
 ```
 
-- **Production (Cloudflare):** Postgres (Neon) through the `HYPERDRIVE` binding. Workers can't share a connection between requests, so `getDb()` makes a client per request (keyed by the request's context) with prepared statements on; Hyperdrive keeps the real connections pooled. Migrations run before every build (`scripts/db-migrate.mjs`, with `DATABASE_URL` as a build variable).
-- **Locally:** without `DATABASE_URL`, an embedded Postgres (PGlite) in `.data/pglite`, created and migrated on first use. Delete `.data/` to start over. `PGLITE_DIR` points it elsewhere (the test runner uses an empty one).
-- **On Cloudflare without the `HYPERDRIVE` binding** the app stops with a clear error.
-- Money is stored in **cents** (integers). Translated text is stored as `{ "es": …, "en": … }` JSON.
+- **Everywhere:** Cloudflare D1, through the `DB` binding (`getDb()` in `src/db/index.ts`). `npm run dev` gets a local copy of the binding through OpenNext's dev setup; its data lives in `.wrangler/` (delete it to start over).
+- **No transactions.** D1 doesn't support `BEGIN … COMMIT`. Where several rows must change together, the code uses `db.batch()` (one round trip, all or nothing) or a single conditional statement:
+  - **Stock holds** (`reserveCart` in `src/lib/stripe.ts`): each hold is one `INSERT … SELECT … WHERE stock − holds ≥ quantity`. D1 runs writes one at a time, so two checkouts can't both take the last piece.
+  - **Paid orders** (`recordCheckout` in `src/lib/orders.ts`): batch 1 creates the order and takes the stock, numbering editions; a second event for the same payment fails there on the unique payment ID, and nothing is written. Batch 2 writes the items, stock history, materials and the rest.
+- **100 bound values per statement.** Multi-row inserts go row by row in a batch (`insertEach` in `src/db/batch.ts`), long `IN (…)` lists in chunks or as subqueries.
+- **Types:** money in **cents** (integers), times as **milliseconds** (Date in the code), booleans as 0/1, JSON (translated text `{ "es": …, "en": … }`, photos, addresses) as text.
+- **Backups:** D1 Time Travel restores the database to any minute in the last 30 days (`npx wrangler d1 time-travel restore nanudi-db --timestamp=…`).
 
 ### 5.2 Migrations and starter content
 
 1. `src/db/schema.ts` is the source of truth. After changing it, `npm run db:generate` writes a migration in `drizzle/`.
-2. Migrations run in order: before every production build, and on first use locally.
+2. Wrangler applies migrations in order: `npm run db:migrate` locally (also run by `npm run dev`), `npm run db:migrate:remote` for production (part of `npm run deploy` and the Workers Builds deploy command).
 3. Then the **seed** (`src/db/seed.ts`) fills **empty** tables only, with the starter catalog, collections, blog posts and policy pages. Tables with rows are never touched, so admin edits are never undone.
 
 Two rules, both enforced by unit tests:
 
 - A migration that adds rows to a seeded table (products, collections, posts, pages) must only do it when the table already has rows (`WHERE EXISTS …`), and the row must be added to the seed as well. Otherwise a new database would skip its whole starter catalog.
-- Migration timestamps in `drizzle/meta/_journal.json` must always increase. Drizzle skips a migration that's older than the last one applied, so never hand-edit `when` backwards.
+- Migration timestamps in `drizzle/meta/_journal.json` must always increase, and every migration file must be in the journal: never hand-edit `when` backwards.
 
 ### 5.3 Tables
 
@@ -279,7 +280,7 @@ erDiagram
     text kind "watch | strap | storage"
     int price_cents
     int stock "null = made to order"
-    jsonb photos "url, slot, alt"
+    text photos "JSON: url, slot, alt"
     text status "draft | published | archived"
   }
   ORDERS {
@@ -289,7 +290,7 @@ erDiagram
     text status
     text production_stage
     int total "cents"
-    jsonb shipping_address
+    text shipping_address "JSON"
   }
   ORDER_ITEMS {
     int order_id FK
@@ -302,13 +303,13 @@ erDiagram
     text checkout_session_id
     text product_slug
     text status "held | converted | released"
-    timestamp expires_at
+    integer expires_at "ms"
   }
   COMMISSIONS {
     int id PK
     text token_hash UK "private link"
     text status
-    jsonb quote
+    text quote "JSON"
     int order_id
   }
 ```
@@ -552,12 +553,11 @@ A Cron Trigger (`wrangler.jsonc`) runs every day at 07:00 UTC; `custom-worker.ts
 
 ## 13. Settings (environment variables)
 
-Locally in `.env.local` (copy `.env.example`); in production in Cloudflare → Workers → nanudi → Settings, as **build variables** (marked [build]) or **runtime variables and secrets** ([CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md), D2). Git ignores every `.env*` and `.dev.vars` file except the examples. The Cloudflare resources themselves (Hyperdrive, R2, D1, Images) are **bindings** in `wrangler.jsonc`, not variables.
+Locally in `.env.local` (copy `.env.example`); in production in Cloudflare → Workers → nanudi → Settings, as **build variables** (marked [build]) or **runtime variables and secrets** ([CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md), D2). Git ignores every `.env*` and `.dev.vars` file except the examples. The Cloudflare resources themselves (D1, R2, Images) are **bindings** in `wrangler.jsonc`, not variables.
 
 | Variable | Needed for | Local | Production |
 |---|---|---|---|
 | `NEXT_PUBLIC_SITE_URL` [build] | Stripe return links, sitemap, share previews | `http://localhost:3000` | `https://nanudi.com` |
-| `DATABASE_URL` [build] | Migrations before each deploy; `npm run dev` | empty (embedded); an empty Postgres for `npm run preview` and tests | Neon **direct** URL (the Worker itself uses Hyperdrive) |
 | `STRIPE_SECRET_KEY` | Checkout, refunds, codes | `sk_test_…` | restricted live key `rk_live_…` |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` [build] | Payment form | `pk_test_…` | `pk_live_…` |
 | `STRIPE_WEBHOOK_SECRET` | Webhook | from `stripe listen` | from the Dashboard endpoint |
@@ -581,8 +581,8 @@ Generate a random value: `node -e "console.log(require('crypto').randomBytes(32)
    cd art-watch-store
    npm install
    ```
-2. **Settings:** `cp .env.example .env.local`, then set at least `ADMIN_SECRET` (32+ characters), `ADMIN_SETUP_TOKEN` and `CRON_SECRET`. Leave `DATABASE_URL` empty to use the embedded database.
-3. **Run:** `npm run dev` → http://localhost:3000 (Spanish) and http://localhost:3000/en. The first page load creates `.data/pglite`, runs the migrations and fills in the starter catalog. Uploads and other Cloudflare bindings (R2, Images) work locally too: their data lives in `.wrangler/`.
+2. **Settings:** `cp .env.example .env.local`, then set at least `ADMIN_SECRET` (32+ characters), `ADMIN_SETUP_TOKEN` and `CRON_SECRET`.
+3. **Run:** `npm run dev` → http://localhost:3000 (Spanish) and http://localhost:3000/en. `npm run dev` first applies the database migrations to the local D1 copy in `.wrangler/`; the first page load fills in the starter catalog. Uploads and other Cloudflare bindings (R2, Images) work locally too: their data lives in `.wrangler/`.
 4. **Admin:** open http://localhost:3000/admin → setup form (your `ADMIN_SETUP_TOKEN`, name, email, 12+ character password) → scan the QR code with an authenticator app → type the code.
 5. **Payments (optional):** add Stripe **test** keys (`STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), then forward the webhook and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`:
    ```sh
@@ -596,45 +596,45 @@ Useful commands:
 | Command | What |
 |---|---|
 | `npm run dev` | Development server |
-| `npm run preview` | Build the Worker and run it in Cloudflare's local runtime (port 8787; needs a local Postgres, see [docs/testing.md](docs/testing.md)) |
+| `npm run preview` | Build the Worker and run it in Cloudflare's local runtime (port 8787) |
 | `npm run deploy` | Build and deploy to Cloudflare (normally done by Workers Builds on push) |
 | `npm run typecheck` · `npm run lint` | Type and lint checks |
 | `npm test` | Unit tests |
-| `npm run test:site` | Browser + smoke tests against the built Worker and an empty Postgres ([docs/testing.md](docs/testing.md)) |
+| `npm run test:site` | Browser + smoke tests against the built Worker, on empty local storage ([docs/testing.md](docs/testing.md)) |
 | `npm run cf-typegen` | Regenerate binding types after changing `wrangler.jsonc` |
 | `npm run db:generate` | New migration after editing `schema.ts` |
-| `npm run db:migrate` | Apply migrations to `DATABASE_URL` |
+| `npm run db:migrate` · `npm run db:migrate:remote` | Apply migrations to the local D1 copy · to production |
 
-**Start over:** stop the dev server and delete `.data/` (and `.wrangler/` for local uploads). **After pulling new migrations**, restart `npm run dev`: migrations run when the server first connects. Only one `next dev` can run per folder.
+**Start over:** stop the dev server and delete `.wrangler/` (local database and uploads). **After pulling new migrations**, restart `npm run dev` (or run `npm run db:migrate`). Only one `next dev` can run per folder.
 
 ## 15. Setup: production
 
-Production runs on **Cloudflare Workers** with Neon Postgres (through Hyperdrive), R2, D1, the Images binding and Resend. The step-by-step guide with commands is [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md); the full launch checklist is [GO_LIVE.md](GO_LIVE.md). In short:
+Production runs on **Cloudflare Workers** with D1, R2, the Images binding and Resend. The step-by-step guide with commands is [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md); the full launch checklist is [GO_LIVE.md](GO_LIVE.md). In short:
 
 ```mermaid
 flowchart TD
   a["1. Cloudflare account<br/>Workers Paid ($5/month)"] --> b["2. nanudi.com on Cloudflare"]
-  b --> c["3. Neon Postgres (+ backups)<br/>→ Hyperdrive, caching off"]
+  b --> c["3. D1 databases<br/>(done)"]
   c --> d["4. R2 buckets (uploads → files.nanudi.com,<br/>page cache) + D1 for cache tags"]
   d --> e["5. IDs in wrangler.jsonc"]
   e --> f["6. Workers Builds from GitHub:<br/>build variables + secrets"]
-  f --> g["7. Deploy<br/>build log: db:migrate up to date"]
+  f --> g["7. Deploy<br/>D1 migrations, then the Worker"]
   g --> h["8. /admin: owner account + two-factor"]
   h --> i["9. Stripe live: keys, webhook (6 events),<br/>tax registration, payment methods, domain"]
   i --> j["10. Real purchase + refund,<br/>Ajustes → Sistema all ✅"]
 ```
 
-Every push to `main` deploys. The build runs the database migrations first (`npm run build` = `db-migrate.mjs` + `next build`, then OpenNext bundles the Worker), so a migration error stops the deploy before anything changes.
+Every push to `main` deploys. The deploy builds the Worker, applies the D1 migrations, then deploys, so a failing build or migration stops it before the new code goes live.
 
 ## 16. Tests and CI
 
 | Suite | Command | Count | Covers |
 |---|---|---|---|
-| Unit | `npm test` | 52 | Migrations and seeding (new, existing and re-run databases), rate limits (incl. Cloudflare's address header), passwords, two-factor, encryption, validation, collection rules, upload addresses vs `next/image` |
+| Unit | `npm test` | 62 | On real local D1: migrations and seeding, stock holds (incl. 10 racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits (incl. Cloudflare's address header); plus passwords, two-factor, encryption, validation, collection rules, upload addresses vs `next/image` |
 | Smoke | `npm run test:smoke` | 27 | Every sitemap page in both languages, headers, SEO files, image optimisation, every public API, signed webhooks, the daily job |
 | Browser | `npm run test:e2e` | 15 | Cart to payment page (desktop and phone), English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a mockup drawn in the browser |
 
-GitHub Actions runs all three on every push: the site tests against the built Worker in Cloudflare's local runtime (workerd), with a real Postgres behind its Hyperdrive binding. Details: [docs/testing.md](docs/testing.md).
+GitHub Actions runs all three on every push: the site tests against the built Worker in Cloudflare's local runtime (workerd), on empty local copies of D1 and R2. Details: [docs/testing.md](docs/testing.md).
 
 ## 17. When something goes wrong
 
@@ -646,9 +646,9 @@ GitHub Actions runs all three on every push: the site tests against the built Wo
 | Apple Pay / Google Pay missing | Stripe → Settings → Payment method domains |
 | Forms say "offline" | `RESEND_API_KEY` / `CONTACT_TO` not set |
 | Uploaded photo doesn't show on the shop | The `UPLOADS` binding and bucket; `UPLOADS_PUBLIC_URL` matches the bucket's custom domain, and `images.remotePatterns` in `next.config.ts` allows it |
-| Pages fail with a database error | The `HYPERDRIVE` binding's ID in `wrangler.jsonc`; Hyperdrive → the config's connection to Neon |
+| Pages fail with a database error | The `DB` binding in `wrangler.jsonc`; were the migrations applied (`npm run db:migrate:remote`)? Cloudflare → D1 → nanudi-db → Metrics |
 | An admin change doesn't show on the shop | The save action must call `revalidateTag` for `catalog` or `content` |
 | A new page or table is missing locally | Restart `npm run dev` (migrations run on first connection). Still missing: delete `.next/dev/cache` (cached content) |
 | "Too many attempts" | Rate limits: wait (15 min for sign-in, up to an hour for forms) |
 | Locked out of two-factor | Another owner resets it in Ajustes → Equipo; if `ADMIN_SECRET` changed, everyone sets up two-factor again |
-| Build fails at `db:migrate` | The migration's SQL against the production database; fix and push again (nothing was deployed) |
+| Deploy fails at the D1 migrations | The migration's SQL; fix and push again (the new code wasn't deployed). To undo data damage: D1 Time Travel |
