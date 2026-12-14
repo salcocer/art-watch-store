@@ -79,8 +79,9 @@ The same three suites as before, now against the Worker in Cloudflare's local ru
 
 
 - [ ] **D1. Workers Builds** (deploys on every push): dashboard → Workers & Pages → Create → Import a repository → `salcocer/art-watch-store`.
-  - Production branch: `main` once `cloudflare_deploy` is merged; until then, build `cloudflare_deploy` as a preview.
+  - Production branch: `cloudflare_deploy` for now, so every push to it updates the live site; switch it to `main` when `cloudflare_deploy` is merged (`main` can't build for Cloudflare until then).
   - Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx wrangler d1 migrations apply nanudi-db --remote && npx opennextjs-cloudflare deploy` (database migrations first; the OpenNext deploy also creates the cache-tag table and fills the page cache).
+  - Non-production branch deploy command: `npx opennextjs-cloudflare upload` (uploads a version without making it live, and fills its page cache). No migrations here: previews share the live database, R2 bucket and Stripe keys, so a branch's migrations must wait until it is the production branch. Anything done on a preview lands in the real data. Cloudflare may not give preview URLs to a Worker with a Durable Object (this one has `DOQueueHandler`); the version is then under Deployments, to make live from there. Turning off builds for non-production branches is fine too.
   - The build's API token needs **D1 Edit** for the migrations; if the first deploy fails on permissions, edit the token under Settings → Build.
   - From your computer instead: `npm run deploy` does the same three steps, from a clean checkout only (see above).
 - [ ] **D2. Variables.** Cloudflare separates what the build needs from what the running site needs:
