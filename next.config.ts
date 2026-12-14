@@ -1,17 +1,13 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Loaded by Node at runtime: the embedded dev database ships its own WebAssembly files.
   serverExternalPackages: ["@electric-sql/pglite"],
-  // Files read at runtime: base watch photos for mockups, and database migrations.
-  outputFileTracingIncludes: {
-    "/api/admin/mockup": ["./assets/mockups/**"],
-    "/**": ["./drizzle/**"],
-  },
-  // Photos uploaded in the admin panel live on Vercel Blob (src/lib/admin/storage.ts).
-  // next/image only optimises remote images from hosts listed here.
+  // Photos uploaded in the admin panel live in R2, public at files.nanudi.com
+  // (src/lib/uploads.ts). next/image only optimises remote images from hosts listed here.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/nanudi/**" }],
+    remotePatterns: [{ protocol: "https", hostname: "files.nanudi.com", pathname: "/**" }],
   },
   experimental: {
     agentUpgrade: "security",
@@ -33,3 +29,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// `npm run dev` gets local copies of the Cloudflare bindings (R2, Images, D1…) through getCloudflareContext().
+initOpenNextCloudflareForDev();

@@ -1,14 +1,14 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/db";
 import { files } from "@/db/schema";
 
-// Uploaded images: Vercel Blob in production (BLOB_READ_WRITE_TOKEN), and
-// public/uploads/ in local development. Every image is turned upright, resized
-// and saved as JPEG.
+// Uploaded images go to the R2 bucket behind the UPLOADS binding, after the Images
+// binding resizes them and saves them as JPEG. Both bindings also work locally
+// (`npm run dev` and `npm run preview` keep a local copy in .wrangler/).
+// Addresses: src/lib/uploads.ts.
+
+export { isOurUpload } from "@/lib/uploads";
 
 export type Purpose = "product" | "artwork" | "finished" | "sketch" | "banner" | "hero" | "reference" | "blog";
 
@@ -23,37 +23,30 @@ const SIZE: Record<Purpose, { max: number; square?: boolean }> = {
   blog: { max: 1600 },
 };
 
-export async function saveImage(input: Buffer, purpose: Purpose, createdBy: number | null) {
+async function bindings() {
+  const { env } = await getCloudflareContext({ async: true });
+  if (!env.UPLOADS || !env.IMAGES) throw new Error("The UPLOADS (R2) or IMAGES binding is missing: see wrangler.jsonc.");
+  return { uploads: env.UPLOADS, images: env.IMAGES, publicUrl: env.UPLOADS_PUBLIC_URL || process.env.UPLOADS_PUBLIC_URL };
+}
+
+export async function saveImage(input: Uint8Array<ArrayBuffer>, purpose: Purpose, createdBy: number | null) {
   const { max, square } = SIZE[purpose];
-  let img = sharp(input, { failOn: "error" }).rotate();
-  img = square ? img.resize(max, max, { fit: "cover", position: "attention" }) : img.resize(max, max, { fit: "inside", withoutEnlargement: true });
-  const { data, info } = await img.flatten({ background: "#f9f9f9" }).jpeg({ quality: 82, progressive: true, mozjpeg: true }).toBuffer({ resolveWithObject: true });
-  return storeFile(data, `${purpose}/${randomUUID()}.jpg`, "image/jpeg", purpose, createdBy, info.width, info.height);
+  const { images } = await bindings();
+  const out = await images.input(new Blob([input]).stream())
+    .transform(square ? { width: max, height: max, fit: "cover", gravity: "auto", background: "#f9f9f9" } : { width: max, height: max, fit: "scale-down", background: "#f9f9f9" })
+    .output({ format: "image/jpeg", quality: 82 });
+  const data = new Uint8Array(await out.response().arrayBuffer());
+  const info = await images.info(new Blob([data]).stream());
+  const size = "width" in info ? { width: info.width, height: info.height } : {};
+  return storeFile(data, `${purpose}/${crypto.randomUUID()}.jpg`, "image/jpeg", purpose, createdBy, size.width, size.height);
 }
 
-export async function storeFile(data: Buffer, pathname: string, contentType: string, purpose: string, createdBy: number | null, width?: number, height?: number) {
-  let url: string;
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const { put } = await import("@vercel/blob");
-    const blob = await put(`nanudi/${pathname}`, data, { access: "public", contentType, addRandomSuffix: false });
-    url = blob.url;
-  } else {
-    const full = path.join(process.cwd(), "public", "uploads", pathname);
-    await mkdir(path.dirname(full), { recursive: true });
-    await writeFile(full, data);
-    url = `/uploads/${pathname}`;
-  }
+export async function storeFile(data: Uint8Array<ArrayBuffer>, key: string, contentType: string, purpose: string, createdBy: number | null, width?: number, height?: number) {
+  const { uploads, publicUrl } = await bindings();
+  await uploads.put(key, data, { httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" } });
+  const base = (publicUrl || "/files").replace(/\/$/, "");
+  const url = `${base}/${key}`;
   const db = await getDb();
-  await db.insert(files).values({ url, pathname, contentType, size: data.length, width: width ?? null, height: height ?? null, purpose, createdBy });
+  await db.insert(files).values({ url, pathname: key, contentType, size: data.length, width: width ?? null, height: height ?? null, purpose, createdBy });
   return { url, width, height };
-}
-
-/** Only accept URLs of files uploaded through the panel. */
-export function isOurUpload(url: string) {
-  if (url.startsWith("/uploads/") && !url.includes("..")) return true;
-  try {
-    return new URL(url).hostname.endsWith(".public.blob.vercel-storage.com");
-  } catch {
-    return false;
-  }
 }

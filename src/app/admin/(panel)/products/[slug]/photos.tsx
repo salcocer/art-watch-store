@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { ImageUpload, uploadImage } from "@/components/admin/image-upload";
 import type { Photo } from "@/db/schema";
+import { renderMockup, type BaseModel } from "@/lib/admin/mockup";
 import { PHOTO_SLOTS } from "@/lib/photo-slots";
+import { sameOriginUpload } from "@/lib/uploads";
 import { addPhoto, photoOp } from "../actions";
 
 function Op({ slug, index, op, label }: { slug: string; index: number; op: string; label: string }) {
@@ -127,21 +129,17 @@ export function MockupMaker({ slug, defaultModel }: { slug: string; defaultModel
     setBusy(save ? "Guardando…" : "Generando…");
     setError("");
     try {
-      const res = await fetch("/api/admin/mockup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ art, model, ...crop, save }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error ?? "Error");
+      // Drawn here in the browser, then uploaded like any other product photo.
+      const jpeg = await renderMockup(sameOriginUpload(art), model as BaseModel, crop);
       if (save) {
-        const { url } = (await res.json()) as { url: string };
+        const url = await uploadImage(new File([jpeg], "mockup.jpg", { type: "image/jpeg" }), "product");
         const form = new FormData();
         form.set("slug", slug);
         form.set("url", url);
         await addPhoto(form);
       } else {
         if (preview) URL.revokeObjectURL(preview);
-        setPreview(URL.createObjectURL(await res.blob()));
+        setPreview(URL.createObjectURL(jpeg));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se ha podido generar.");

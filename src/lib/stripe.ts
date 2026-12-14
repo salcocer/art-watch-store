@@ -13,7 +13,8 @@ let client: Stripe | null | undefined;
 export function getStripe(): Stripe | null {
   if (client !== undefined) return client;
   const key = process.env.STRIPE_SECRET_KEY;
-  client = key ? new Stripe(key) : null;
+  // Workers have no Node https client: Stripe's fetch client works everywhere.
+  client = key ? new Stripe(key, { httpClient: Stripe.createFetchHttpClient() }) : null;
   return client;
 }
 

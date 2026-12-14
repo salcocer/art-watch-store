@@ -8,7 +8,9 @@ let db: DB;
 vi.mock("@/db", () => ({ getDb: async () => db }));
 const { rateLimited } = await import("@/lib/rate-limit");
 
-const from = (address: string) => new Request("http://shop.test/api/newsletter", { method: "POST", headers: { "x-forwarded-for": `${address}, 10.0.0.1` } });
+// As on Cloudflare: cf-connecting-ip is the real address; x-forwarded-for is whatever the visitor sent.
+const from = (address: string, spoofed = "10.0.0.1") =>
+  new Request("http://shop.test/api/newsletter", { method: "POST", headers: { "cf-connecting-ip": address, "x-forwarded-for": `${spoofed}, ${address}` } });
 
 describe("rate limits", () => {
   beforeEach(async () => {
@@ -34,6 +36,11 @@ describe("rate limits", () => {
     expect(await rateLimited(from("203.0.113.4"), "contact")).toBe(true);
     await db.update(rateLimits).set({ windowStart: sql`now() - interval '61 minutes'` });
     expect(await rateLimited(from("203.0.113.4"), "contact")).toBe(false);
+  });
+
+  it("can't be dodged by changing x-forwarded-for", async () => {
+    for (let i = 0; i < 5; i++) await rateLimited(from("203.0.113.6", `10.0.0.${i}`), "contact");
+    expect(await rateLimited(from("203.0.113.6", "10.9.9.9"), "contact")).toBe(true);
   });
 
   it("stores a hash, never the address", async () => {

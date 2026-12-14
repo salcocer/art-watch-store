@@ -4,7 +4,7 @@ import { saveImage, type Purpose } from "@/lib/admin/storage";
 import { jsonError } from "@/lib/http";
 
 // Image uploads from the admin panel. The browser shrinks photos before sending
-// them, so they stay well under Vercel's 4.5 MB request limit.
+// them (src/components/admin/image-upload.tsx), so they stay small.
 
 const NEEDS: Record<Purpose, Permission[]> = {
   product: ["products", "products.photos"],
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   if (file.size > 4 * 1024 * 1024) return jsonError("Image too large", 413);
 
   try {
-    const saved = await saveImage(Buffer.from(await file.arrayBuffer()), purpose, admin.id);
+    const saved = await saveImage(new Uint8Array(await file.arrayBuffer()), purpose, admin.id);
     return NextResponse.json(saved);
   } catch (error) {
     console.error("upload failed", error);

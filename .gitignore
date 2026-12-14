@@ -26,3 +26,9 @@ public/uploads/
 # Test output
 /test-results/
 /playwright-report/
+
+# Cloudflare
+/.open-next/
+/.wrangler/
+.dev.vars*
+!.dev.vars.example

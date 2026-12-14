@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import { getDb } from "@/db";
 import { webhookEvents } from "@/db/schema";
 import { notify } from "@/lib/admin/notify";
@@ -16,6 +16,8 @@ import { getStripe } from "@/lib/stripe";
 // checkout.session.completed, checkout.session.async_payment_succeeded,
 // checkout.session.async_payment_failed, checkout.session.expired,
 // charge.refunded, charge.dispute.created.
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
 export async function POST(request: Request) {
   const stripe = getStripe();
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -26,7 +28,8 @@ export async function POST(request: Request) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(await request.text(), signature, secret);
+    // Web Crypto, so it works on Cloudflare Workers too.
+    event = await stripe.webhooks.constructEventAsync(await request.text(), signature, secret, undefined, cryptoProvider);
   } catch {
     return jsonError("Invalid signature", 400);
   }

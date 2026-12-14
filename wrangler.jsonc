@@ -1,0 +1,37 @@
+// Cloudflare Workers config (CLOUDFLARE_DEPLOY.md). The IDs marked REPLACE come
+// from Part A of that guide; local development and `npm run preview` work without them.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nanudi",
+  // Wraps the OpenNext worker to add the daily Cron Trigger (custom-worker.ts).
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "nanudi" }],
+  // Postgres (Neon) through Hyperdrive, created with --caching-disabled.
+  // Locally, `npm run preview` connects to localConnectionString instead
+  // (or CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE).
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "localConnectionString": "postgres://postgres:postgres@localhost:5432/nanudi"
+    }
+  ],
+  "r2_buckets": [
+    // Photos uploaded in the admin panel (public at files.nanudi.com).
+    { "binding": "UPLOADS", "bucket_name": "nanudi-uploads" },
+    // Next's page cache (private).
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "nanudi-next-cache" }
+  ],
+  // Cache tags, so saving in the admin panel updates the shop.
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "nanudi-next-tags", "database_id": "REPLACE_WITH_D1_ID" }],
+  "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  // Resizes uploads and optimises next/image.
+  "images": { "binding": "IMAGES" },
+  // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
+  "triggers": { "crons": ["0 7 * * *"] },
+  "observability": { "enabled": true }
+}

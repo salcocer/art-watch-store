@@ -2,6 +2,11 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 
+/** The visitor's address. Cloudflare sets cf-connecting-ip itself; x-forwarded-for can carry whatever the visitor sent. */
+export function clientAddress(headers: Headers): string | null {
+  return headers.get("cf-connecting-ip") || headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+}
+
 export function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status });
 }

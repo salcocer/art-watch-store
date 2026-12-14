@@ -1,6 +1,7 @@
 import { desc, isNotNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Badge, Card, PageHead } from "@/components/admin/ui";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb, usingEmbeddedDb } from "@/db";
 import { webhookEvents } from "@/db/schema";
 import { requirePermission } from "@/lib/admin/dal";
@@ -33,6 +34,7 @@ export default async function SystemPage() {
   const db = await getDb();
   const failures = await db.select().from(webhookEvents).where(isNotNull(webhookEvents.error)).orderBy(desc(webhookEvents.receivedAt)).limit(10);
   const embedded = usingEmbeddedDb();
+  const cf: Partial<CloudflareEnv> = await getCloudflareContext({ async: true }).then((c) => c.env, () => ({}));
   const prod = process.env.NODE_ENV === "production";
 
   const checks: Check[] = [
@@ -45,8 +47,12 @@ export default async function SystemPage() {
       ok: Boolean(process.env.STRIPE_WEBHOOK_SECRET) && hook.failed === 0,
       detail: !process.env.STRIPE_WEBHOOK_SECRET ? "Falta STRIPE_WEBHOOK_SECRET: los pedidos no se guardan." : hook.last ? `Último aviso procesado ${ago(hook.last.processedAt)} (${hook.last.type}). ${hook.failed ? `${hook.failed} con error.` : ""}` : "Configurado; todavía no ha llegado ningún aviso.",
     },
-    { label: "Base de datos", ok: !(prod && embedded), detail: embedded ? (prod ? "En producción hace falta DATABASE_URL (Postgres)." : "Base de datos local de desarrollo (.data/).") : "Postgres (DATABASE_URL). Comprueba en tu proveedor que hay copias de seguridad diarias." },
-    { label: "Fotos", ok: !(prod && !process.env.BLOB_READ_WRITE_TOKEN), detail: process.env.BLOB_READ_WRITE_TOKEN ? "Vercel Blob." : prod ? "Falta BLOB_READ_WRITE_TOKEN: las fotos subidas no se guardan en producción." : "Carpeta public/uploads (solo desarrollo)." },
+    { label: "Base de datos", ok: !(prod && embedded), detail: embedded ? (prod ? "En producción hace falta Postgres (binding HYPERDRIVE)." : "Base de datos local de desarrollo (.data/).") : "Postgres (Hyperdrive). Comprueba en tu proveedor que hay copias de seguridad diarias." },
+    {
+      label: "Fotos",
+      ok: Boolean(cf.UPLOADS && cf.IMAGES),
+      detail: !cf.UPLOADS || !cf.IMAGES ? "Faltan los bindings UPLOADS (R2) o IMAGES: las fotos no se pueden subir." : cf.UPLOADS_PUBLIC_URL ? `R2, públicas en ${cf.UPLOADS_PUBLIC_URL}.` : "R2, servidas por la web en /files/ (en producción, configura UPLOADS_PUBLIC_URL).",
+    },
     { label: "Email", ok: mailConfigured(), detail: mailConfigured() ? `Resend, desde ${process.env.CONTACT_FROM || "el remitente de pruebas de Resend"}.` : "Falta RESEND_API_KEY: no se envían emails a clientes ni al equipo." },
     { label: "Tarea diaria", ok: Boolean(process.env.CRON_SECRET), detail: process.env.CRON_SECRET ? "Configurada (avisos de retrasos, stock y umbral de la UE)." : "Falta CRON_SECRET." },
     { label: "Dirección de la web", ok: Boolean(process.env.NEXT_PUBLIC_SITE_URL), detail: process.env.NEXT_PUBLIC_SITE_URL || "Falta NEXT_PUBLIC_SITE_URL: los enlaces de los emails no funcionarán." },

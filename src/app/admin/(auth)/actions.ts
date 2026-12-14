@@ -3,6 +3,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
+import { clientAddress } from "@/lib/http";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { adminInvites, adminUsers, loginAttempts } from "@/db/schema";
@@ -16,7 +17,7 @@ const MIN_PASSWORD = 12;
 const WINDOW_MS = 15 * 60 * 1000;
 
 async function clientIp() {
-  return (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  return clientAddress(await headers());
 }
 
 /** Too many failed attempts for this email or from this address in the last 15 minutes. */

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Art } from "@/lib/catalog";
 import { SLOTS, type Slot } from "@/lib/images";
+import { servedByApp } from "@/lib/uploads";
 import { AccessoryArt, WatchArt } from "./watch-art";
 
 type Variant = "product" | "scene" | "closeup" | "strap" | "storage";
@@ -31,7 +32,8 @@ export function Media({ slot, src, alt, art, variant = "scene", id, fill, sizes 
   if (src) {
     return (
       <div className={cls} style={style}>
-        <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="media-img" />
+        {/* Uploads served by the app (/files/…) can't go through Cloudflare's image optimiser: they're already resized JPEGs. */}
+        <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="media-img" unoptimized={servedByApp(src)} />
       </div>
     );
   }

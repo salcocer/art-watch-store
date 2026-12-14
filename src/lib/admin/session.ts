@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
+import { clientAddress } from "@/lib/http";
 import { getDb } from "@/db";
 import { adminSessions } from "@/db/schema";
 import { newToken, sha256 } from "./crypto";
@@ -24,7 +25,7 @@ export async function createSession(userId: number, stage: Stage) {
     userId,
     stage,
     expiresAt,
-    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+    ip: clientAddress(h),
     userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
   });
   // Tidy up: expired sessions of anyone.

@@ -67,13 +67,40 @@ test("uploads a product photo that then shows on the shop", async () => {
   const response = await uploaded;
   expect(response.status(), await response.text()).toBe(200);
   const { url } = (await response.json()) as { url: string };
-  expect(url).toMatch(/^(\/uploads\/|https:\/\/)/);
+  expect(url).toMatch(/^(\/files\/|\/uploads\/|https:\/\/)/);
 
   // The admin panel shows the new photo in its slot...
   await expect(slot.locator(`img[src="${url}"]`)).toBeVisible();
-  // ...and the shop shows it straight away, through next/image.
+  // ...and the shop shows it straight away: through next/image, or as is when the app serves it (/files/…).
   await page.goto(`/products/${slug}`);
-  await expect(page.locator(`img[src*="${encodeURIComponent(url)}"]`).first()).toBeAttached();
+  const photo = page.locator(`img[src="${url}"], img[src*="${encodeURIComponent(url)}"]`).first();
+  await expect(photo).toBeAttached();
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test("makes a mockup in the browser and adds it as a photo", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  const shop = await context.newPage();
+  const slug = await openBuyableProduct(shop);
+  await shop.close();
+
+  await page.goto(`/admin/products/${slug}`);
+  const before = await page.locator(".a-photo img").count();
+  // The dial artwork: any image will do.
+  const artwork = page.waitForResponse((r) => r.url().endsWith("/api/admin/upload"));
+  await page.locator("label", { hasText: "Subir ilustración" }).locator('input[type="file"]').setInputFiles("public/images/products/sora/ilustracion.jpg");
+  expect((await artwork).status()).toBe(200);
+
+  await page.getByRole("button", { name: "Vista previa" }).click();
+  const preview = page.getByAltText("Vista previa");
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  expect(await preview.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([2000, 2000]);
+
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/admin/upload"));
+  await page.getByRole("button", { name: "Añadir como foto" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.locator(".a-photo img")).toHaveCount(before + 1);
 });
 
 test("signs out and back in with the authenticator code", async () => {

@@ -2,13 +2,15 @@
 //
 //   node scripts/test-server.mjs "<command>" ["<command>" ...]
 //
-// With TEST_URL set, the commands run against that site: a Cloudflare preview
-// (`npm run preview`), a staging deploy... Without it, this starts the production
-// build (`npm run build` first) on a free port with an empty database, runs the
-// commands one after another, and stops it. Postgres is used when DATABASE_URL is
-// set (it must be an empty database); otherwise a throwaway embedded one.
+// With TEST_URL set, the commands run against that site (a staging deploy, say).
+// Without it, this runs the built Worker in Cloudflare's local runtime (workerd,
+// through `wrangler dev`) on a free port, runs the commands one after another, and
+// stops it. It needs:
+// - a built Worker: `npx opennextjs-cloudflare build` (or `npm run preview` once);
+// - DATABASE_URL: an empty Postgres. The migrations are applied here, and the
+//   Worker's HYPERDRIVE binding connects to it. R2, D1 and the rest start empty.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,7 +22,7 @@ if (!commands.length) {
   process.exit(1);
 }
 
-// The same .env files `next start` reads, so the tests know which keys the server has.
+// The same .env files the build reads, so the tests know which keys the Worker has.
 nextEnv.loadEnvConfig(process.cwd(), false, { info: () => {}, error: console.error });
 
 // Settings the tests need, unless already set. The placeholder Stripe keys let the
@@ -70,35 +72,45 @@ async function waitFor(url, seconds) {
 }
 
 async function startServer() {
-  if (!existsSync(".next/BUILD_ID")) throw new Error("No production build: run `npm run build` first.");
+  if (!existsSync(".open-next/worker.js")) throw new Error("No Worker build: run `npx opennextjs-cloudflare build` first.");
+  const database = process.env.DATABASE_URL;
+  if (!database) throw new Error("Set DATABASE_URL to an empty Postgres database (docs/testing.md).");
+  if (await run("node scripts/db-migrate.mjs", process.env)) throw new Error("The migrations failed.");
+
   const port = await freePort();
-  const env = { ...process.env, PORT: String(port) };
-  if (!process.env.DATABASE_URL) {
-    dataDir = mkdtempSync(path.join(tmpdir(), "nanudi-test-db-"));
-    env.PGLITE_DIR = dataDir;
-  }
+  // Throwaway local state for R2, D1 and the Durable Object.
+  dataDir = mkdtempSync(path.join(tmpdir(), "nanudi-test-state-"));
+  // The cache-tag table (as `opennextjs-cloudflare populateCache` creates it before a deploy).
+  const tags = "CREATE TABLE IF NOT EXISTS revalidations (tag TEXT NOT NULL, revalidatedAt INTEGER NOT NULL, stale INTEGER, expire INTEGER default NULL, UNIQUE(tag) ON CONFLICT REPLACE);";
+  if (await run(`wrangler d1 execute NEXT_TAG_CACHE_D1 --local --persist-to "${dataDir}" --command "${tags}"`, process.env)) throw new Error("Couldn't create the D1 cache table.");
+  const vars = ["ADMIN_SETUP_TOKEN", "ADMIN_SECRET", "CRON_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"].flatMap((k) => ["--var", `${k}:${process.env[k]}`]);
+  const args = ["dev", "--port", String(port), "--ip", "localhost", "--persist-to", dataDir, "--show-interactive-dev-session=false", ...vars];
+  const env = { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: database };
   log = "";
-  server = spawn(path.join("node_modules", ".bin", "next"), ["start", "-p", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn(path.join("node_modules", ".bin", "wrangler"), args, { env, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (log += d));
   server.stderr.on("data", (d) => (log += d));
   server.on("exit", (code) => {
-    if (code) console.error(`\nThe app stopped (exit ${code}). Its log:\n${log}`);
+    if (code) console.error(`\nThe Worker stopped (exit ${code}). Its log:\n${log}`);
   });
-  // localhost, not 127.0.0.1: `next start` builds request.url with "localhost", and the
-  // admin upload routes compare it with the browser's Origin.
   const base = `http://localhost:${port}`;
   try {
-    await waitFor(`${base}/robots.txt`, 90);
+    await waitFor(`${base}/robots.txt`, 120);
   } catch (error) {
     console.error(log);
     throw error;
   }
-  console.log(`Testing the production build at ${base} (${dataDir ? "empty embedded database" : "DATABASE_URL"})`);
+  console.log(`Testing the Worker (Cloudflare's local runtime) at ${base}`);
   return base;
 }
 
 function stopServer() {
   server?.kill("SIGTERM");
+  // Kept for reading after a failure (CI uploads test-results/).
+  if (log) {
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync("test-results/worker.log", log);
+  }
   if (dataDir) rmSync(dataDir, { recursive: true, force: true });
 }
 process.on("SIGINT", () => {
@@ -112,8 +124,8 @@ try {
   for (const command of commands) {
     status = await run(command, { ...process.env, TEST_URL: base });
     if (status) {
-      // The app's own errors usually explain a failing test.
-      if (log) console.error(`\nThe app's log (last 150 lines):\n${log.split("\n").slice(-150).join("\n")}`);
+      // The Worker's own errors usually explain a failing test.
+      if (log) console.error(`\nThe Worker's log (last 150 lines; all of it in test-results/worker.log):\n${log.split("\n").slice(-150).join("\n")}`);
       break;
     }
   }
