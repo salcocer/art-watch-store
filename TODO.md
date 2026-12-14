@@ -10,7 +10,7 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 |---|---|
 | **Site** | ✅ Live in Stripe test mode at https://nanudi.alealcocer08.workers.dev (deployed by hand from `cloudflare_deploy`). Every page in both languages, checkout and a test purchase checked live |
 | **Cloudflare** | ✅ Workers Paid. D1 `nanudi-db` (all migrations applied; 16 products, 15 published; 1 test order) and `nanudi-next-tags`; R2 `nanudi-uploads` and `nanudi-next-cache`; the five secrets; Cron Trigger at 07:00 UTC |
-| **Automatic deploys** | 🟡 Repository connected (production branch `cloudflare_deploy`); build and runtime variables `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` set (2026-12-14); first build pending |
+| **Automatic deploys** | ✅ Repository connected (production branch `cloudflare_deploy`); build and runtime variables set; first build deployed and checked 2026-12-14; previews build and upload |
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
 | **nanudi.com** | ❌ Not on Cloudflare. Nameservers at Squarespace Domains (`ns-cloud-b1…b4.googledomains.com`), registrar Tucows, expires 2027-12-03. Website on Shopify, email at hostedemail.com |
 | **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
@@ -20,13 +20,13 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 
 ---
 
-## 1. Automatic deploys ← now
+## 1. Automatic deploys ✅
 
 - [x] **You:** Workers & Pages → `nanudi` → Settings → Build → Variables and secrets → add `NEXT_PUBLIC_SITE_URL` = `https://nanudi.alealcocer08.workers.dev` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` = the `pk_test_…` key from `.env.local`. Add the same two under Settings → Variables and Secrets (runtime). **Before any push**: without them the build still deploys, but the payment form breaks and links point to `localhost`.
-- [ ] **You:** Settings → Build → non-production branches: set the deploy command to `npx opennextjs-cloudflare upload`, or turn those builds off.
-- [ ] **Claude:** push, then check the first build: migrations step (the token needs D1 Edit), the deploy, and the live site (pages, checkout, Ajustes → Sistema).
+- [x] **You:** Settings → Builds → Previews Base: build command `npx opennextjs-cloudflare build`, preview command `npx opennextjs-cloudflare upload`.
+- [x] **Claude:** push, then check the first build: migrations step (the token needs D1 Edit), the deploy, and the live site (pages, checkout, Ajustes → Sistema).
 
-## 2. Domain: nanudi.com on Cloudflare
+## 2. Domain: nanudi.com on Cloudflare ← now
 
 Changes nothing visible: the website stays on Shopify and the email at hostedemail until step 8.
 

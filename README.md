@@ -538,7 +538,7 @@ On the Cloudflare account **Alealcocer08@gmail.com's Account** (`npx wrangler wh
 |---|---|
 | Build command | `npx opennextjs-cloudflare build` |
 | Deploy command | `npx wrangler d1 migrations apply nanudi-db --remote && npx opennextjs-cloudflare deploy` |
-| Non-production branches | `npx opennextjs-cloudflare upload`, or builds turned off |
+| Previews Base tab (other branches) | Build command `npx opennextjs-cloudflare build`, preview command `npx opennextjs-cloudflare upload` |
 | Build variables | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` ([Settings](#3-settings)) |
 | API token | Needs **D1 Edit** for the migrations |
 
