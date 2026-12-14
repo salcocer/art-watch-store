@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Two suites (see docs/testing.md):
+// Two suites (see README.md, section 14):
 //   unit  — `npm test`: logic and the database, no server needed.
 //   smoke — `npm run test:smoke`: HTTP checks against a running site (TEST_URL).
 export default defineConfig({

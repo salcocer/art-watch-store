@@ -1,18 +1,146 @@
-# What's left to do
+# To do
 
-Work for after launch. **Before launch, follow [GO_LIVE.md](GO_LIVE.md).** How-to details: [docs/admin.md](docs/admin.md) (admin panel and deployment) and [docs/stripe.md](docs/stripe.md) (payments). The Stripe integration record is in [STRIPE_INTEGRATION_TODO.md](STRIPE_INTEGRATION_TODO.md).
+Everything left before nanudi.com opens on the new site, in order, then what makes the shop look and run like a professional business. How things work: [README.md](README.md).
 
-## 1. Not built yet
+**You** = accounts, dashboards, decisions. **Claude** = code, commands, checks.
 
-- [ ] **More automated tests** ([docs/testing.md](docs/testing.md)). Not covered yet: webhook handling of real payment events (paid, expired, refunded, out of order), stock holds under concurrent checkouts, refunds, and the commission payment flow.
-- [ ] **Shipping labels**: connect a shipping service (Packlink, Sendcloud or Correos) once you choose a carrier. Tracking numbers and links already work.
-- [ ] **Invoices**: issue them from Stripe or your accounting software. Building them into the panel would bring in Spain's Verifactu rules.
-- [ ] **Commission refunds**: the order page refunds the deposit payment; refund a balance payment from the Stripe Dashboard (it's a separate payment).
-- [ ] **Stripe fees** are recorded when available at payment time; some payment methods report them later, so the finance page can undercount fees. A small job could fill them in afterwards.
-- [ ] **Customer accounts** (order history for buyers) and **abandoned-checkout emails** (need prior marketing consent).
-- [ ] **Site texts editor**: policy page tables can't be edited in the panel yet (they're kept as they are).
+## Where things stand (checked 2026-12-14)
 
-## 2. Housekeeping
+| | State |
+|---|---|
+| **Site** | ✅ Live in Stripe test mode at https://nanudi.alealcocer08.workers.dev (deployed by hand from `cloudflare_deploy`). Every page in both languages, checkout and a test purchase checked live |
+| **Cloudflare** | ✅ Workers Paid. D1 `nanudi-db` (all migrations applied; 16 products, 15 published; 1 test order) and `nanudi-next-tags`; R2 `nanudi-uploads` and `nanudi-next-cache`; the five secrets; Cron Trigger at 07:00 UTC |
+| **Automatic deploys** | 🟡 Repository connected (production branch `cloudflare_deploy`), no build yet; **no build variables** when last seen |
+| **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
+| **nanudi.com** | ❌ Not on Cloudflare. Nameservers at Squarespace Domains (`ns-cloud-b1…b4.googledomains.com`), registrar Tucows, expires 2027-12-03. Website on Shopify, email at hostedemail.com |
+| **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
+| **Stripe sandbox** | ✅ Test webhook to workers.dev with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. 🟡 Preset tax code still General – Electronically Supplied Services; no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
+| **Stripe live** | ❌ Not checked: only the sandbox is connected to Claude. Assume not activated |
+| **CI** | ✅ 62 unit, 27 smoke and 15 browser tests on every push |
 
-- [ ] `marketing/` (231 MB of source images) isn't in git. Keep it in Google Drive or similar, or add it to `.gitignore` so it's never committed by accident.
-- [ ] `.env.local` holds a local test admin account and the local Stripe webhook secret: development only.
+---
+
+## 1. Automatic deploys ← now
+
+- [ ] **You:** Workers & Pages → `nanudi` → Settings → Build → Variables and secrets → add `NEXT_PUBLIC_SITE_URL` = `https://nanudi.alealcocer08.workers.dev` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` = the `pk_test_…` key from `.env.local`. Add the same two under Settings → Variables and Secrets (runtime). **Before any push**: without them the build still deploys, but the payment form breaks and links point to `localhost`.
+- [ ] **You:** Settings → Build → non-production branches: set the deploy command to `npx opennextjs-cloudflare upload`, or turn those builds off.
+- [ ] **Claude:** push, then check the first build: migrations step (the token needs D1 Edit), the deploy, and the live site (pages, checkout, Ajustes → Sistema).
+
+## 2. Domain: nanudi.com on Cloudflare
+
+Changes nothing visible: the website stays on Shopify and the email at hostedemail until step 8.
+
+- [ ] **You:** Cloudflare → Add a domain → `nanudi.com` (Free plan). Cloudflare copies the DNS records. Check these are in the list before going on, or the shop or the email stops:
+  - `@` A → `23.227.38.73` and `www` CNAME → `shops.myshopify.com` (Shopify)
+  - MX `1 mx.nanudi.com.cust.b.hostedemail.com`
+  - TXT `v=spf1 include:_spf.hostedemail.com ~all`
+  - TXT on `_dmarc` → `v=DMARC1; p=none`
+  - Any DKIM record hostedemail gave you (`…._domainkey`). None was found under the usual names: ask hostedemail for theirs and add it.
+  - **Claude** can compare Cloudflare's list with the live records before you switch.
+- [ ] **You:** Squarespace Domains → nanudi.com → DNS → nameservers → the two Cloudflare shows. Can take a few hours; Cloudflare emails you when it's active.
+- [ ] **You:** turn on **DNSSEC** (Cloudflare → DNS → Settings, then add the DS record at Squarespace).
+- [ ] **You (optional):** transfer the registration to Cloudflare Registrar (at cost, no markup, renewals in the same account). Keep auto-renew on wherever it stays: it expires 2027-12-03.
+
+## 3. Email
+
+- [ ] **Claude** (after 2): `npx wrangler email sending enable nanudi.com`. Cloudflare adds its sending records (SPF/return path on `cf-bounce.nanudi.com`, DKIM); the hostedemail inbox is unaffected.
+- [ ] **You:** make sure **`team@nanudi.com`** exists as a mailbox or alias at hostedemail.com, or every form and customer reply bounces.
+- [ ] **Decide the sender** (`CONTACT_FROM` in `wrangler.jsonc`): `Nanudi <hola@nanudi.com>` or `Nanudi <team@nanudi.com>`. Whichever it is should also be a real inbox, since some customers reply to it directly.
+- [ ] **You (optional):** verify the team's own inboxes as destination addresses in Email Service: emails to them are then free and outside the daily limit.
+- [ ] **Claude:** deploy and send each email once on the workers.dev site: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
+- [ ] **Claude:** check deliverability with a mail tester (SPF, DKIM and DMARC pass), then **You:** after two weeks of clean DMARC reports, tighten `_dmarc` to `v=DMARC1; p=quarantine; rua=mailto:…`.
+
+## 4. Photos on files.nanudi.com
+
+- [ ] **You** (after 2): R2 → `nanudi-uploads` → Settings → Custom domain → `files.nanudi.com`.
+- [ ] **Claude:** set `UPLOADS_PUBLIC_URL=https://files.nanudi.com` (runtime variable), redeploy, check an upload loads from there.
+
+## 5. The team
+
+- [ ] **You:** invite the team (Ajustes → Equipo) with the right roles: the role decides what they can do and which alert emails they get.
+- [ ] **You:** keep a second owner account (or a written recovery plan): only an owner can reset someone's two-factor.
+
+## 6. Decisions and content (start now: these take the longest)
+
+- [ ] **Rights to the artwork.** The biggest risk. The Anime collection uses other companies' characters and downloaded fan art, and every product's rights field says "Sin comprobar". Decide per design: own art, commissioned with rights, licensed, or removed. Unlicensed characters can lead to takedowns and to Stripe closing the account.
+- [ ] **Terms of service** say "We don't reproduce protected characters or trademarks without their owners' permission", which the Anime collection contradicts today. Make them match the rights decision.
+- [ ] **VAT scheme:** confirm with your *gestor*: Spain "small seller" now, OSS above €10,000 a year of EU cross-border sales to consumers.
+- [ ] **"Hand-painted, no prints or stickers"** is on every product page. If any dial is printed, change the claim (Contenido → Textos) or the descriptions.
+- [ ] **Promises on the site:** build time (5–7 days), 24-hour test, 2-year warranty, free first battery, free EU shipping, 14-day returns, support hours. Keep only what you offer.
+- [ ] **Newsletter 10% discount:** create the code (Marketing → Códigos de descuento, in test and live mode) or remove the promise. There's none in Stripe yet.
+- [ ] **Aviso legal** (`/policies/legal-notice`): fill in the owner's name, NIF and address (Contenido → Páginas legales). Spanish law (LSSI) requires them.
+- [ ] **Legal pages** (shipping, returns, terms, privacy, Aviso legal) are templates: have them reviewed.
+- [ ] **Products:** final names, prices and stock for every watch. Publish or keep as draft the one unpublished product (Aozora).
+- [ ] **Real photos** of the real watches (Productos → Fotos), collections, hero slides and page headers. The base watch photos in `assets/mockups/` are other sellers' photos: fine for mockups only.
+- [ ] **Store details** (Ajustes → Tienda): WhatsApp number, Instagram, TikTok and YouTube links, production stages.
+- [ ] **Bespoke gallery:** real examples with photos, or remove them.
+- [ ] **Materials:** add base watches, straps and boxes in Stock y materiales and link them to products, so they're deducted on each sale.
+
+## 7. Stripe live mode
+
+Everything here is set separately in live mode: nothing carries over from the sandbox.
+
+- [ ] **You:** activate the account: business details, identity, bank account for payouts. Can take days: start early.
+- [ ] **You:** **branding** (Settings → Branding): logo, icon, brand color `#40bec1`. It shows on receipts, the payment page and Stripe's emails.
+- [ ] **You:** **public details** (Settings → Public details): statement descriptor `NANUDI` (what appears on the buyer's bank statement; the sandbox shows `NANUDI SANDBOX`), support email, phone and `https://nanudi.com`.
+- [ ] **You:** **tax:** head office with the full business address (the sandbox has only "Spain"); Spain registration with the scheme from step 6, plus OSS if it applies; preset tax code **Watches** (`txcd_30060016`) under Tax → Settings, so anything made in the Dashboard (payment links, invoices) is taxed right. Fix the preset in the sandbox too.
+- [ ] **You:** **payment methods:** cards, Apple Pay, Google Pay, Link, PayPal (link the PayPal business account), Bizum (may need approval), Klarna. Turn off the ones that don't fit a European shop (the sandbox also has Pix, WeChat Pay, Kakao Pay, Naver Pay, Payco, Samsung Pay, Satispay…).
+- [ ] **You:** **payment method domains:** add `nanudi.com` and `www.nanudi.com`, or Apple Pay and Google Pay don't show on the site.
+- [ ] **You:** **customer receipts** on (Settings → Customer emails → Successful payments and refunds). The site doesn't send its own.
+- [ ] **You:** **email alerts** for failed webhooks and disputes (your profile → Communication preferences).
+- [ ] **You:** **two-factor** on every Stripe login.
+- [ ] **Claude:** live webhook `https://nanudi.com/api/stripe/webhook` with the six events; a restricted live key with the permissions in the README; set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` as secrets and the `pk_live_…` key as build and runtime variable; rebuild.
+
+## 8. Launch: nanudi.com moves from Shopify to Cloudflare
+
+- [ ] **Claude:** merge `cloudflare_deploy` into `main`. **You:** Settings → Build → production branch `main`.
+- [ ] **You:** turn off the old Vercel project that deploys `main`, so it doesn't redeploy the old site.
+- [ ] **Claude:** set `NEXT_PUBLIC_SITE_URL=https://nanudi.com` (build and runtime) and rebuild.
+- [ ] **You:** Worker → Domains & Routes → add `nanudi.com` as a custom domain. Cloudflare replaces the Shopify A record; from that moment visitors see the new site.
+- [ ] **You:** add `www.nanudi.com` too, with a redirect rule `www` → `https://nanudi.com` (301), and remove the Shopify `www` CNAME.
+- [ ] **Claude + You:** the final checks (step 9), then cancel Shopify. Before cancelling, export anything you want to keep from it (orders, customers, product texts) and set up redirects for old Shopify addresses that still get visits or links (Cloudflare → Rules → Redirect Rules; Shopify uses the same `/products/…` and `/collections/…` paths, so the ones with the same name already match).
+
+## 9. Final checks (on nanudi.com, before announcing it)
+
+- [ ] **Ajustes → Sistema** shows ✅ on every row (Stripe in live mode, webhook receiving, email, photos).
+- [ ] **One real purchase** with your own card: it appears in Pedidos and in Stripe, stock goes down, the VAT and the receipt are right. Then refund it from the order page.
+- [ ] **On a real phone:** browsing, the payment page with Apple Pay / Google Pay, the production board and an order page.
+- [ ] **Forms:** contact, bespoke request and newsletter sign-up arrive in the panel and by email.
+- [ ] **Uploads:** a product photo, a sketch and a homepage image save to R2 and load from `files.nanudi.com`.
+- [ ] **Share preview:** paste `https://nanudi.com` into WhatsApp: image and title show.
+- [ ] **Search:** add the site to Google Search Console (Cloudflare can add the verification record), submit `https://nanudi.com/sitemap.xml`. Also Bing Webmaster Tools (it can import from Search Console).
+- [ ] **Clean up test data:** test order #1 and anything else made while testing; delete the test-mode webhook to workers.dev.
+
+## 10. Looking professional
+
+- [ ] **Two-factor on every account** that could take the shop down: Cloudflare, Stripe, GitHub, Squarespace Domains (or Cloudflare Registrar), hostedemail, the PayPal business account. Store the recovery codes somewhere safe and shared with a second person.
+- [ ] **Business email for everyone** on nanudi.com (`nombre@nanudi.com`), with the same signature (name, role, website, Instagram).
+- [ ] **Google Business Profile** for Nanudi (shop or online-only), with the website, photos and opening/support hours. Helps with "nanudi" searches and reviews.
+- [ ] **Same name, logo and links everywhere:** Instagram, TikTok, YouTube bios point to `https://nanudi.com`; the site's footer links back to them.
+- [ ] **Reviews:** decide how to collect them (Google reviews, or a section on the site later), and ask the first customers.
+- [ ] **Packaging and inserts:** card with the care instructions, warranty and return policy matching the site's promises.
+- [ ] **Alerts when something breaks:** Cloudflare → Notifications (Worker errors, usage), and consider error tracking (Sentry or similar): nothing tells you today if checkout starts failing, apart from no orders arriving.
+- [ ] **Uptime check** on `https://nanudi.com` and `/checkout` (for example UptimeRobot, free), emailing the team.
+- [ ] **Backups beyond 30 days:** D1 Time Travel keeps 30 days. Export the database monthly (`npx wrangler d1 export nanudi-db --remote --output=…`) and keep the files outside Cloudflare.
+
+## 11. First weeks after launch
+
+- [ ] The daily job ran (Avisos, or the Worker's Cron Trigger log), no errors in the Worker's logs, Stripe's webhook page is clean.
+- [ ] Images → Usage after the first week (5,000 transformations a month included).
+- [ ] Watch the €10,000 EU threshold (Finanzas, and Stripe → Tax → Registrations).
+
+## 12. Not built yet (after launch)
+
+- [ ] **More automated tests:** webhook handling of real payment events (paid, expired, refunded, out of order), refunds, and the commission payment flow.
+- [ ] **Shipping labels:** connect a shipping service (Packlink, Sendcloud or Correos) once you choose a carrier. Tracking numbers and emails already work.
+- [ ] **Invoices** (*facturas*): issue them from Stripe or your accounting software. Building them into the panel would bring in Spain's Verifactu rules.
+- [ ] **Business buyers:** turn on VAT number collection (`tax_id_collection`) so EU businesses get the reverse charge and a proper invoice.
+- [ ] **Commission refunds:** the order page refunds the deposit; refund a balance payment from the Stripe Dashboard.
+- [ ] **Stripe fees:** some payment methods report them after payment, so Finanzas can undercount fees. A small job could fill them in later.
+- [ ] **Customer accounts** (order history) and **abandoned-checkout emails** (need prior marketing consent).
+- [ ] **Policy page tables** can't be edited in the panel yet.
+
+## 13. Housekeeping
+
+- [ ] `marketing/` (224 MB of source images) isn't in git and isn't ignored either: keep it in Google Drive or similar and add it to `.gitignore`, so it's never committed by accident.
+- [ ] `.env.local` holds a local test admin account and the local Stripe webhook secret: development only, never in a deploy folder.

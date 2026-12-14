@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests (tests/e2e) in a real browser. Run them with `npm run test:e2e`,
 // which starts the production build on an empty database (scripts/test-server.mjs),
-// or point them at another site with TEST_URL. See docs/testing.md.
+// or point them at another site with TEST_URL. See README.md, section 14.
 
 const baseURL = process.env.TEST_URL;
 if (!baseURL) throw new Error("TEST_URL is not set: run the end-to-end tests with `npm run test:e2e`.");

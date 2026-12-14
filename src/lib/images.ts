@@ -1,6 +1,6 @@
 // Every image slot on the site, with the size to shoot or export it at.
 // The shapes match the reference layout measured at 1920 px wide.
-// docs/images.md lists the same table for whoever takes the photos.
+// README.md (Photo sizes) lists the same table for whoever takes the photos.
 
 export const SLOTS = {
   hero: { w: 2560, h: 1440, note: "Home slideshow, full screen. Keep the subject in the middle and the bottom-left clear for text." },

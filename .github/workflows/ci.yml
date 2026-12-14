@@ -23,7 +23,7 @@ jobs:
   site:
     # The built Worker in Cloudflare's local runtime (workerd, through wrangler dev),
     # with empty local copies of D1 and R2, tested over HTTP and in a browser
-    # (docs/testing.md).
+    # (README.md, section 14).
     name: Site tests (Cloudflare Workers)
     runs-on: ubuntu-latest
     env:

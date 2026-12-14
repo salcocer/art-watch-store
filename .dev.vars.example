@@ -1,2 +1,2 @@
-# Local settings for the Cloudflare preview (copy to .dev.vars). See CLOUDFLARE_DEPLOY.md.
+# Local settings for the Cloudflare preview (copy to .dev.vars). See README.md, section 2.
 NEXTJS_ENV=development

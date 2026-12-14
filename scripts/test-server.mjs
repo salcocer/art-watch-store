@@ -1,4 +1,4 @@
-// Runs the smoke and end-to-end tests (docs/testing.md) against a running site.
+// Runs the smoke and end-to-end tests (README.md, section 14) against a running site.
 //
 //   node scripts/test-server.mjs "<command>" ["<command>" ...]
 //
