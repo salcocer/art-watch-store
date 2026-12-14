@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
 import { checkoutSessions, orderEvents, orderItems, orders, products, stockMovements, stockReservations } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { STORE } from "@/lib/store";
 import { testDb } from "./helpers/db";
+import { paidSession, stripeReturning } from "./helpers/stripe";
 
 // Paid checkouts become orders through Stripe's webhook (src/lib/orders.ts →
 // recordCheckout). Stripe can send an event twice, late, or two events for the
@@ -19,33 +19,7 @@ vi.mock("@/db", () => ({ getDb: async () => db }));
 vi.mock("@/lib/catalog-server", () => ({ getStoreSettings: async () => STORE }));
 const { recordCheckout } = await import("@/lib/orders");
 
-function session(overrides: Partial<Stripe.Checkout.Session> = {}, slug = "sora", quantity = 1) {
-  return {
-    id: "cs_test_order",
-    object: "checkout.session",
-    mode: "payment",
-    status: "complete",
-    payment_status: "paid",
-    livemode: false,
-    locale: "es",
-    currency: "eur",
-    amount_subtotal: 11900 * quantity,
-    amount_total: 11900 * quantity,
-    total_details: { amount_tax: 2065 * quantity, amount_shipping: 0, amount_discount: 0 },
-    customer_details: { email: "ana@example.com", name: "Ana", phone: null, address: { country: "ES" } },
-    collected_information: { shipping_details: { name: "Ana", address: { line1: "Calle 1", city: "Madrid", postal_code: "28001", country: "ES" } } },
-    line_items: {
-      data: [{ quantity, description: "Reloj", amount_total: 11900 * quantity, amount_tax: 2065 * quantity, price: { unit_amount: 11900, product: { id: "prod_1", metadata: { slug } } } }],
-    },
-    payment_intent: { id: "pi_test", latest_charge: { balance_transaction: { fee: 300 } } },
-    discounts: [],
-    custom_fields: [],
-    metadata: {},
-    ...overrides,
-  } as unknown as Stripe.Checkout.Session;
-}
-
-const stripeReturning = (s: Stripe.Checkout.Session) => ({ checkout: { sessions: { retrieve: async () => s } } }) as unknown as Stripe;
+const session = paidSession;
 const product = async (slug: string) => (await db.select().from(products).where(eq(products.slug, slug)))[0]!;
 
 beforeEach(async () => {

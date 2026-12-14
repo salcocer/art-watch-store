@@ -1,7 +1,8 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/db";
+import { runBatch } from "@/db/batch";
 import { commissionMessages, commissions, orderEvents, orderItems, orders, type Quote } from "@/db/schema";
 import { decrypt, encrypt, newToken, sha256 } from "./admin/crypto";
 import { notify } from "./admin/notify";
@@ -158,20 +159,30 @@ export async function recordCommissionPayment(stripe: Stripe, sessionId: string)
     const [order] = await db.select().from(orders).where(eq(orders.id, c.orderId));
     if (!order) return;
     const shipping = session.collected_information?.shipping_details;
-    await db
-      .update(orders)
-      .set({
-        total: order.total + amount,
-        subtotal: order.subtotal + amount,
-        tax: order.tax + tax,
-        shippingAddress: shipping ? { name: shipping.name, ...shipping.address } : order.shippingAddress,
-        country: shipping?.address?.country ?? order.country,
-        phone: session.customer_details?.phone ?? order.phone,
-        updatedAt: now,
-      })
-      .where(eq(orders.id, order.id));
+    // One batch (all or nothing), adding the payment only while the balance is
+    // still unpaid: the same event arriving twice at once counts once.
+    const [added] = await runBatch(db, [
+      db
+        .update(orders)
+        .set({
+          total: sql`${orders.total} + ${amount}`,
+          subtotal: sql`${orders.subtotal} + ${amount}`,
+          tax: sql`${orders.tax} + ${tax}`,
+          shippingAddress: shipping ? { name: shipping.name, ...shipping.address } : order.shippingAddress,
+          country: shipping?.address?.country ?? order.country,
+          phone: session.customer_details?.phone ?? order.phone,
+          updatedAt: now,
+        })
+        .where(and(eq(orders.id, order.id), sql`exists (select 1 from ${commissions} where ${commissions.id} = ${c.id} and ${commissions.balancePaidAt} is null)`))
+        .returning({ id: orders.id }),
+      db
+        .update(commissions)
+        .set({ status: "balance_paid", balancePaidAt: now, updatedAt: now })
+        .where(and(eq(commissions.id, c.id), isNull(commissions.balancePaidAt)))
+        .returning({ id: commissions.id }),
+    ]);
+    if (!added?.length) return;
     await db.insert(orderEvents).values({ orderId: order.id, type: "paid", message: `Pago final: ${eur(amount)}`, data: { paymentIntent: pi } });
-    await db.update(commissions).set({ status: "balance_paid", balancePaidAt: now, updatedAt: now }).where(eq(commissions.id, c.id));
     await notify("commission", `Encargo #${c.id} pagado del todo`, `${c.name} · ${eur(amount)}. ${orderNumber(order.id)} ya se puede enviar.`, `/admin/orders/${order.id}`);
   }
 }

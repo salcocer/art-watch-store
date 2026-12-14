@@ -587,7 +587,7 @@ npm run test:site                     # browser tests, then smoke tests, on the 
 
 The runner reads `.env.local` and fills in test values for the admin settings. With real Stripe **test** keys, checkout must open a real test session; without keys, checkout must fail politely. Never run the tests with live keys, and never point them at the live shop (`TEST_URL=…` runs them against another site): they create messages, subscribers, orders and an owner account.
 
-**Adding tests:** unit tests in `tests/unit/*.test.ts` (`tests/unit/helpers/db.ts` gives an in-memory database); smoke tests in `tests/smoke/*.test.ts`, HTTP only; browser tests in `tests/e2e/*.spec.ts` (the admin tests run once, in order).
+**Adding tests:** unit tests in `tests/unit/*.test.ts` (`tests/unit/helpers/db.ts` gives an in-memory database, `helpers/stripe.ts` a paid Checkout Session and a Stripe stub that returns it); smoke tests in `tests/smoke/*.test.ts`, HTTP only; browser tests in `tests/e2e/*.spec.ts` (the admin tests run once, in order).
 
 **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and `cloudflare_deploy` and on pull requests: types, lint and unit tests, then the site tests against the built Worker in workerd. When a test fails, the run's artifacts include `test-report` with screenshots, a Playwright trace (`npx playwright show-trace <trace.zip>`) and the Worker's log.
 

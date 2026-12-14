@@ -32,3 +32,6 @@ public/uploads/
 /.wrangler/
 .dev.vars*
 !.dev.vars.example
+
+# Source images for marketing (224 MB): kept outside git
+/marketing/

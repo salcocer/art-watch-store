@@ -14,9 +14,9 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
 | **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify, email at hostedemail.com |
 | **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
-| **Stripe sandbox** | ✅ Test webhook to workers.dev with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. 🟡 Preset tax code still General – Electronically Supplied Services; no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
+| **Stripe sandbox** | ✅ Test webhook to workers.dev with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. Preset tax code left as is (every product and checkout sets its own); 🟡 no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
 | **Stripe live** | ❌ Not checked: only the sandbox is connected to Claude. Assume not activated |
-| **CI** | ✅ 62 unit, 27 smoke and 15 browser tests on every push |
+| **CI** | ✅ 88 unit, 27 smoke and 15 browser tests on every push |
 
 ---
 
@@ -92,7 +92,7 @@ Everything here is set separately in live mode: nothing carries over from the sa
 - [ ] **You:** activate the account: business details, identity, bank account for payouts. Can take days: start early.
 - [ ] **You:** **branding** (Settings → Branding): logo, icon, brand color `#40bec1`. It shows on receipts, the payment page and Stripe's emails.
 - [ ] **You:** **public details** (Settings → Public details): statement descriptor `NANUDI` (what appears on the buyer's bank statement; the sandbox shows `NANUDI SANDBOX`), support email, phone and `https://nanudi.com`.
-- [ ] **You:** **tax:** head office with the full business address (the sandbox has only "Spain"); Spain registration with the scheme from step 6, plus OSS if it applies; preset tax code **Watches** (`txcd_30060016`) under Tax → Settings, so anything made in the Dashboard (payment links, invoices) is taxed right. Fix the preset in the sandbox too.
+- [ ] **You:** **tax:** head office with the full business address (the sandbox has only "Spain"); Spain registration with the scheme from step 6, plus OSS if it applies. The preset tax code can stay: the site sets each product's own code.
 - [ ] **You:** **payment methods:** cards, Apple Pay, Google Pay, Link, PayPal (link the PayPal business account), Bizum (may need approval), Klarna. Turn off the ones that don't fit a European shop (the sandbox also has Pix, WeChat Pay, Kakao Pay, Naver Pay, Payco, Samsung Pay, Satispay…).
 - [ ] **You:** **payment method domains:** add `nanudi.com` and `www.nanudi.com`, or Apple Pay and Google Pay don't show on the site.
 - [ ] **You:** **customer receipts** on (Settings → Customer emails → Successful payments and refunds). The site doesn't send its own.
@@ -140,7 +140,7 @@ Everything here is set separately in live mode: nothing carries over from the sa
 
 ## 12. Not built yet (after launch)
 
-- [ ] **More automated tests:** webhook handling of real payment events (paid, expired, refunded, out of order), refunds, and the commission payment flow.
+- [x] **More automated tests:** the webhook (signatures, duplicates, retries, expiry, delayed payments, refunds, out of order), refunds from the order page, and commission deposits and balances (`tests/unit/webhook`, `refunds`, `commissions`).
 - [ ] **Shipping labels:** connect a shipping service (Packlink, Sendcloud or Correos) once you choose a carrier. Tracking numbers and emails already work.
 - [ ] **Invoices** (*facturas*): issue them from Stripe or your accounting software. Building them into the panel would bring in Spain's Verifactu rules.
 - [ ] **Business buyers:** turn on VAT number collection (`tax_id_collection`) so EU businesses get the reverse charge and a proper invoice.
@@ -151,5 +151,5 @@ Everything here is set separately in live mode: nothing carries over from the sa
 
 ## 13. Housekeeping
 
-- [ ] `marketing/` (224 MB of source images) isn't in git and isn't ignored either: keep it in Google Drive or similar and add it to `.gitignore`, so it's never committed by accident.
+- [x] `marketing/` (224 MB of source images) is in `.gitignore`. **You:** keep a copy in Google Drive or similar: it's only on this computer.
 - [ ] `.env.local` holds a local test admin account and the local Stripe webhook secret: development only, never in a deploy folder.
