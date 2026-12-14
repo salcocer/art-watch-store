@@ -21,15 +21,11 @@ jobs:
       - run: npm test
 
   site:
-    # The production build on an empty database, tested over HTTP and in a browser
-    # (docs/testing.md). Once with the embedded database, once with real Postgres,
-    # which is what production uses.
-    name: Site tests (${{ matrix.database }})
+    # The built Worker in Cloudflare's local runtime (workerd, through wrangler dev),
+    # with Postgres behind its Hyperdrive binding, tested over HTTP and in a browser
+    # (docs/testing.md).
+    name: Site tests (Cloudflare Workers)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        database: [embedded, postgres]
     services:
       postgres:
         image: postgres:17
@@ -43,8 +39,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Empty for the embedded database. With it set, `npm run build` applies the migrations.
-      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:postgres@localhost:5432/nanudi' || '' }}
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/nanudi
+      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,12 +49,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      # Runs `npm run build` (migrations + next build), then bundles the Worker.
+      - run: npx opennextjs-cloudflare build
       - run: npm run test:site
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-report-${{ matrix.database }}
+          name: test-report
           path: |
             playwright-report/
             test-results/
