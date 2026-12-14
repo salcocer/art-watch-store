@@ -1,5 +1,5 @@
-// Cloudflare Workers config (CLOUDFLARE_DEPLOY.md). The IDs marked REPLACE come
-// from Part A of that guide; local development and `npm run preview` work without them.
+// Cloudflare Workers config (CLOUDFLARE_DEPLOY.md). The ID marked REPLACE comes
+// from Part A of that guide; local development and `npm run preview` work without it.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nanudi",
@@ -26,12 +26,14 @@
     { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "nanudi-next-cache" }
   ],
   // Cache tags, so saving in the admin panel updates the shop.
-  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "nanudi-next-tags", "database_id": "REPLACE_WITH_D1_ID" }],
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "nanudi-next-tags", "database_id": "64b88a95-2767-4ac6-b602-6e368cf0872a" }],
   "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   // Resizes uploads and optimises next/image.
   "images": { "binding": "IMAGES" },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Deploys keep the variables set in the dashboard (Settings → Variables and Secrets).
+  "keep_vars": true
 }
