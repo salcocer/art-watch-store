@@ -4,11 +4,10 @@
 //
 // With TEST_URL set, the commands run against that site (a staging deploy, say).
 // Without it, this runs the built Worker in Cloudflare's local runtime (workerd,
-// through `wrangler dev`) on a free port, runs the commands one after another, and
-// stops it. It needs:
-// - a built Worker: `npx opennextjs-cloudflare build` (or `npm run preview` once);
-// - DATABASE_URL: an empty Postgres. The migrations are applied here, and the
-//   Worker's HYPERDRIVE binding connects to it. R2, D1 and the rest start empty.
+// through `wrangler dev`) on a free port, with empty local copies of D1, R2 and
+// the rest (the D1 migrations applied), runs the commands one after another, and
+// stops it. It needs a built Worker: `npx opennextjs-cloudflare build` (or
+// `npm run preview` once).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -73,19 +72,17 @@ async function waitFor(url, seconds) {
 
 async function startServer() {
   if (!existsSync(".open-next/worker.js")) throw new Error("No Worker build: run `npx opennextjs-cloudflare build` first.");
-  const database = process.env.DATABASE_URL;
-  if (!database) throw new Error("Set DATABASE_URL to an empty Postgres database (docs/testing.md).");
-  if (await run("node scripts/db-migrate.mjs", process.env)) throw new Error("The migrations failed.");
 
   const port = await freePort();
-  // Throwaway local state for R2, D1 and the Durable Object.
+  // Throwaway local state for D1, R2 and the Durable Object.
   dataDir = mkdtempSync(path.join(tmpdir(), "nanudi-test-state-"));
+  if (await run(`wrangler d1 migrations apply nanudi-db --local --persist-to "${dataDir}"`, process.env)) throw new Error("The D1 migrations failed.");
   // The cache-tag table (as `opennextjs-cloudflare populateCache` creates it before a deploy).
   const tags = "CREATE TABLE IF NOT EXISTS revalidations (tag TEXT NOT NULL, revalidatedAt INTEGER NOT NULL, stale INTEGER, expire INTEGER default NULL, UNIQUE(tag) ON CONFLICT REPLACE);";
   if (await run(`wrangler d1 execute NEXT_TAG_CACHE_D1 --local --persist-to "${dataDir}" --command "${tags}"`, process.env)) throw new Error("Couldn't create the D1 cache table.");
   const vars = ["ADMIN_SETUP_TOKEN", "ADMIN_SECRET", "CRON_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"].flatMap((k) => ["--var", `${k}:${process.env[k]}`]);
   const args = ["dev", "--port", String(port), "--ip", "localhost", "--persist-to", dataDir, "--show-interactive-dev-session=false", ...vars];
-  const env = { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: database };
+  const env = { ...process.env, WRANGLER_HIDE_BANNER: "true" };
   log = "";
   server = spawn(path.join("node_modules", ".bin", "wrangler"), args, { env, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (log += d));

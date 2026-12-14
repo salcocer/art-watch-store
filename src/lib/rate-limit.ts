@@ -23,15 +23,17 @@ export async function rateLimited(request: Request, scope: RateLimitScope) {
   const { limit, windowSeconds } = LIMITS[scope];
   const address = createHash("sha256").update(clientAddress(request.headers) ?? "unknown").digest("base64url").slice(0, 22);
   const db = await getDb();
-  const expired = sql`${rateLimits.windowStart} < now() - make_interval(secs => ${windowSeconds})`;
+  const now = Date.now();
+  // Times are stored in milliseconds.
+  const expired = sql`${rateLimits.windowStart} < ${now - windowSeconds * 1000}`;
   const [row] = await db
     .insert(rateLimits)
-    .values({ key: `${scope}:${address}` })
+    .values({ key: `${scope}:${address}`, windowStart: new Date(now) })
     .onConflictDoUpdate({
       target: rateLimits.key,
       set: {
         hits: sql`CASE WHEN ${expired} THEN 1 ELSE ${rateLimits.hits} + 1 END`,
-        windowStart: sql`CASE WHEN ${expired} THEN now() ELSE ${rateLimits.windowStart} END`,
+        windowStart: sql`CASE WHEN ${expired} THEN ${now} ELSE ${rateLimits.windowStart} END`,
       },
     })
     .returning({ hits: rateLimits.hits });

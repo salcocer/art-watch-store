@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import Stripe from "stripe";
 import { getDb } from "@/db";
 import { checkoutSessions, products, stockReservations } from "@/db/schema";
@@ -38,8 +38,12 @@ export type Reserved =
 
 /**
  * Checks every line against the database and holds limited pieces for this
- * cart while its checkout is open. Releases this cart's earlier holds first, so
+ * cart while its checkout is open. Replaces this cart's earlier holds, so
  * editing the cart or reloading checkout doesn't lock pieces twice.
+ *
+ * D1 has no transactions or row locks. Each hold is one statement that only
+ * inserts if the stock minus everyone else's live holds covers it; D1 runs
+ * writes one at a time, so two checkouts can't both take the last piece.
  */
 export async function reserveCart(rawLines: CartLine[], cartToken: string): Promise<Reserved> {
   // One line per product.
@@ -49,45 +53,49 @@ export async function reserveCart(rawLines: CartLine[], cartToken: string): Prom
   const slugs = lines.map((l) => l.slug);
 
   const db = await getDb();
-  return db.transaction(async (tx) => {
-    // Lock these products so two checkouts can't both take the last piece.
-    const rows = await tx.select().from(products).where(inArray(products.slug, slugs)).for("update");
+  const rows = await db.select().from(products).where(inArray(products.slug, slugs));
+  for (const line of lines) {
+    const row = rows.find((r) => r.slug === line.slug);
+    if (!row || row.status !== "published") return { ok: false, unavailable: line.slug };
+  }
 
-    const released = await tx
-      .update(stockReservations)
-      .set({ status: "released" })
-      .where(and(eq(stockReservations.cartToken, cartToken), eq(stockReservations.status, "held")))
-      .returning({ session: stockReservations.checkoutSessionId });
+  // Hold the limited pieces (made-to-order ones have no stock to hold), all in one batch.
+  const limited = lines.filter((l) => rows.find((r) => r.slug === l.slug)!.stock != null);
+  const now = Date.now();
+  // D1's own batch (Drizzle can't batch raw statements): ?1 cart, ?2 product, ?3 quantity, ?4 expiry, ?5 now.
+  const hold = db.$client.prepare(`
+    INSERT INTO stock_reservations (cart_token, product_slug, quantity, status, expires_at, created_at)
+    SELECT ?1, ?2, ?3, 'held', ?4, ?5
+    WHERE (SELECT stock FROM products WHERE slug = ?2 AND status = 'published')
+      - (SELECT coalesce(sum(quantity), 0) FROM stock_reservations
+         WHERE product_slug = ?2 AND status = 'held' AND expires_at > ?5 AND cart_token <> ?1)
+      >= ?3
+    RETURNING id`);
+  const results = limited.length
+    ? (await db.$client.batch<{ id: number }>(limited.map((l) => hold.bind(cartToken, l.slug, l.qty, now + HOLD_MS, now)))).map((r) => r.results)
+    : [];
+  const ids = results.flatMap((r) => r.map((x) => x.id));
+  const short = limited.find((_, i) => !results[i]!.length);
+  if (short) {
+    // Undo this attempt's holds; the cart's earlier ones stay as they were.
+    if (ids.length) await db.update(stockReservations).set({ status: "released" }).where(inArray(stockReservations.id, ids));
+    return { ok: false, unavailable: short.slug };
+  }
 
-    const held = await tx
-      .select({ slug: stockReservations.productSlug, n: sql<number>`coalesce(sum(${stockReservations.quantity}), 0)::int` })
-      .from(stockReservations)
-      .where(and(inArray(stockReservations.productSlug, slugs), eq(stockReservations.status, "held"), gt(stockReservations.expiresAt, new Date())))
-      .groupBy(stockReservations.productSlug);
-    const heldBy = new Map(held.map((h) => [h.slug, h.n]));
+  // Now release this cart's earlier holds.
+  const released = await db
+    .update(stockReservations)
+    .set({ status: "released" })
+    .where(and(eq(stockReservations.cartToken, cartToken), eq(stockReservations.status, "held"), ids.length ? notInArray(stockReservations.id, ids) : undefined))
+    .returning({ session: stockReservations.checkoutSessionId });
 
-    for (const line of lines) {
-      const row = rows.find((r) => r.slug === line.slug);
-      if (!row || row.status !== "published") return { ok: false as const, unavailable: line.slug };
-      if (row.stock != null && line.qty > row.stock - (heldBy.get(line.slug) ?? 0)) return { ok: false as const, unavailable: line.slug };
-    }
-
-    const limited = lines.filter((l) => rows.find((r) => r.slug === l.slug)!.stock != null);
-    const ids = limited.length
-      ? await tx
-          .insert(stockReservations)
-          .values(limited.map((l) => ({ cartToken, productSlug: l.slug, quantity: l.qty, expiresAt: new Date(Date.now() + HOLD_MS) })))
-          .returning({ id: stockReservations.id })
-      : [];
-
-    return {
-      ok: true as const,
-      rows,
-      lines,
-      reservationIds: ids.map((r) => r.id),
-      released: released.flatMap((r) => (r.session ? [r.session] : [])),
-    };
-  });
+  return {
+    ok: true,
+    rows,
+    lines,
+    reservationIds: ids,
+    released: [...new Set(released.flatMap((r) => (r.session ? [r.session] : [])))],
+  };
 }
 
 /** Turns reserved lines into Stripe line items, priced from the database. */

@@ -19,18 +19,18 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const db = await getDb();
   const [metrics, perDay, sold, names] = await Promise.all([
     db
-      .select({ metric: analyticsDaily.metric, key: analyticsDaily.key, n: sql<number>`sum(${analyticsDaily.count})::int` })
+      .select({ metric: analyticsDaily.metric, key: analyticsDaily.key, n: sql<number>`sum(${analyticsDaily.count})` })
       .from(analyticsDaily)
       .where(gte(analyticsDaily.day, fromDay))
       .groupBy(analyticsDaily.metric, analyticsDaily.key),
     db
-      .select({ day: analyticsDaily.day, n: sql<number>`sum(${analyticsDaily.count})::int` })
+      .select({ day: analyticsDaily.day, n: sql<number>`sum(${analyticsDaily.count})` })
       .from(analyticsDaily)
       .where(and(gte(analyticsDaily.day, fromDay), eq(analyticsDaily.metric, "visit")))
       .groupBy(analyticsDaily.day)
       .orderBy(asc(analyticsDaily.day)),
     db
-      .select({ slug: orderItems.productSlug, qty: sql<number>`sum(${orderItems.quantity})::int`, orders: sql<number>`count(distinct ${orders.id})::int` })
+      .select({ slug: orderItems.productSlug, qty: sql<number>`sum(${orderItems.quantity})`, orders: sql<number>`count(distinct ${orders.id})` })
       .from(orderItems)
       .innerJoin(orders, eq(orders.id, orderItems.orderId))
       .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, from)))
@@ -39,7 +39,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   ]);
   const total = (m: string) => metrics.filter((r) => r.metric === m).reduce((a, r) => a + r.n, 0);
   const [paid] = await db
-    .select({ n: sql<number>`count(*)::int` })
+    .select({ n: sql<number>`count(*)` })
     .from(orders)
     .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, from), eq(orders.kind, "shop")));
   const funnel = [

@@ -1,34 +1,42 @@
-// The store's database: admin accounts, the catalog, orders, stock, commissions,
-// messages and content. Money is stored in cents of the store currency (EUR).
-// After changing this file, run `npm run db:generate` to write a migration.
+// The store's database (Cloudflare D1, which is SQLite): admin accounts, the
+// catalog, orders, stock, commissions, messages and content. Money is stored in
+// cents of the store currency (EUR); times as milliseconds (Date in the code);
+// JSON as text. After changing this file, run `npm run db:generate` to write a migration.
 
-import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 type L = { es: string; en: string };
-const now = () => timestamp({ withTimezone: true }).notNull().defaultNow();
-const at = () => timestamp({ withTimezone: true });
+const now = () =>
+  integer({ mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date());
+const at = () => integer({ mode: "timestamp_ms" });
+const bool = () => integer({ mode: "boolean" });
+const json = () => text({ mode: "json" });
 
 /* ───────────── Admin accounts ───────────── */
 
 export type Role = "owner" | "workshop" | "support";
 
-export const adminUsers = pgTable("admin_users", {
-  id: serial().primaryKey(),
+export const adminUsers = sqliteTable("admin_users", {
+  id: integer().primaryKey({ autoIncrement: true }),
   email: text().notNull().unique(),
   name: text().notNull(),
   role: text().$type<Role>().notNull(),
   passwordHash: text().notNull(),
   totpSecret: text(),
-  totpEnabled: boolean().notNull().default(false),
+  totpEnabled: bool().notNull().default(false),
   /** Notification types this person gets by email. */
-  notify: jsonb().$type<string[]>().notNull().default(sql`'["order","commission","message","alert"]'::jsonb`),
+  notify: json()
+    .$type<string[]>()
+    .notNull()
+    .$defaultFn(() => ["order", "commission", "message", "alert"]),
   createdAt: now(),
   lastLoginAt: at(),
   disabledAt: at(),
 });
 
-export const adminSessions = pgTable(
+export const adminSessions = sqliteTable(
   "admin_sessions",
   {
     /** SHA-256 of the cookie token; the token itself is never stored. */
@@ -44,10 +52,10 @@ export const adminSessions = pgTable(
     ip: text(),
     userAgent: text(),
   },
-  (t) => [index().on(t.userId)],
+  (t) => [index("admin_sessions_user_id_idx").on(t.userId)],
 );
 
-export const adminInvites = pgTable("admin_invites", {
+export const adminInvites = sqliteTable("admin_invites", {
   id: text().primaryKey(),
   email: text().notNull(),
   name: text().notNull(),
@@ -58,43 +66,43 @@ export const adminInvites = pgTable("admin_invites", {
   createdAt: now(),
 });
 
-export const loginAttempts = pgTable(
+export const loginAttempts = sqliteTable(
   "login_attempts",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     email: text().notNull(),
     ip: text(),
-    ok: boolean().notNull(),
+    ok: bool().notNull(),
     createdAt: now(),
   },
-  (t) => [index().on(t.email, t.createdAt), index().on(t.ip, t.createdAt)],
+  (t) => [index("login_attempts_email_created_at_idx").on(t.email, t.createdAt), index("login_attempts_ip_created_at_idx").on(t.ip, t.createdAt)],
 );
 
 /** Requests per address to the public forms and checkout, counted in fixed windows (src/lib/rate-limit.ts). */
-export const rateLimits = pgTable("rate_limits", {
+export const rateLimits = sqliteTable("rate_limits", {
   key: text().primaryKey(),
   windowStart: now(),
   hits: integer().notNull().default(1),
 });
 
-export const auditLog = pgTable(
+export const auditLog = sqliteTable(
   "audit_log",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     actorId: integer().references(() => adminUsers.id, { onDelete: "set null" }),
     action: text().notNull(),
     targetType: text(),
     targetId: text(),
-    details: jsonb().$type<Record<string, unknown>>(),
+    details: json().$type<Record<string, unknown>>(),
     createdAt: now(),
   },
-  (t) => [index().on(t.createdAt)],
+  (t) => [index("audit_log_created_at_idx").on(t.createdAt)],
 );
 
-export const notifications = pgTable(
+export const notifications = sqliteTable(
   "notifications",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     userId: integer()
       .notNull()
       .references(() => adminUsers.id, { onDelete: "cascade" }),
@@ -105,22 +113,22 @@ export const notifications = pgTable(
     readAt: at(),
     createdAt: now(),
   },
-  (t) => [index().on(t.userId, t.readAt)],
+  (t) => [index("notifications_user_id_read_at_idx").on(t.userId, t.readAt)],
 );
 
 /** Store settings, homepage content and other single values, as JSON by key. */
-export const settings = pgTable("settings", {
+export const settings = sqliteTable("settings", {
   key: text().primaryKey(),
-  value: jsonb().notNull(),
+  value: json().notNull(),
   updatedAt: now(),
   updatedBy: integer().references(() => adminUsers.id, { onDelete: "set null" }),
 });
 
 /** Stripe events already handled, so a resent event isn't processed twice. */
-export const webhookEvents = pgTable("webhook_events", {
+export const webhookEvents = sqliteTable("webhook_events", {
   id: text().primaryKey(),
   type: text().notNull(),
-  livemode: boolean().notNull(),
+  livemode: bool().notNull(),
   receivedAt: now(),
   processedAt: at(),
   error: text(),
@@ -133,35 +141,35 @@ export type Photo = { url: string; alt?: L; slot?: string };
 export type Rights = { source: "own" | "commissioned" | "licensed" | "customer" | "unknown"; note?: string };
 export type ArtJson = { pattern: string; colors: [string, string, string]; shape?: string; finish?: string };
 
-export const products = pgTable("products", {
-  id: serial().primaryKey(),
+export const products = sqliteTable("products", {
+  id: integer().primaryKey({ autoIncrement: true }),
   slug: text().notNull().unique(),
   name: text().notNull(),
   kind: text().$type<"watch" | "strap" | "storage">().notNull(),
   theme: text(),
   tag: text().$type<"unique" | "limited">(),
-  badges: jsonb().$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-  forHer: boolean().notNull().default(false),
+  badges: json().$type<string[]>().notNull().$defaultFn(() => []),
+  forHer: bool().notNull().default(false),
   priceCents: integer().notNull(),
   compareAtCents: integer(),
   /** Null = made to order, no limit. */
   stock: integer(),
   edition: integer(),
   editionsSold: integer().notNull().default(0),
-  tagline: jsonb().$type<L>().notNull(),
-  description: jsonb().$type<L>().notNull(),
-  photos: jsonb().$type<Photo[]>().notNull().default(sql`'[]'::jsonb`),
-  art: jsonb().$type<ArtJson>().notNull(),
+  tagline: json().$type<L>().notNull(),
+  description: json().$type<L>().notNull(),
+  photos: json().$type<Photo[]>().notNull().$defaultFn(() => []),
+  art: json().$type<ArtJson>().notNull(),
   baseModel: text(),
   taxCode: text(),
-  personalised: boolean().notNull().default(false),
-  rights: jsonb().$type<Rights>(),
+  personalised: bool().notNull().default(false),
+  rights: json().$type<Rights>(),
   status: text().$type<"draft" | "published" | "archived">().notNull().default("published"),
   sort: integer().notNull().default(0),
   /** Shown in the home page carousel; position first (lower first), then most recently picked. */
-  homeCarousel: boolean().notNull().default(false),
+  homeCarousel: bool().notNull().default(false),
   homeCarouselPos: integer(),
-  homeCarouselAt: timestamp({ withTimezone: true }),
+  homeCarouselAt: at(),
   createdAt: now(),
   updatedAt: now(),
 });
@@ -171,24 +179,24 @@ export type CollectionRule =
   | { type: "for-her" | "sale" }
   | { type: "manual"; slugs: string[] };
 
-export const collections = pgTable("collections", {
-  id: serial().primaryKey(),
+export const collections = sqliteTable("collections", {
+  id: integer().primaryKey({ autoIncrement: true }),
   slug: text().notNull().unique(),
-  title: jsonb().$type<L>().notNull(),
-  description: jsonb().$type<L>().notNull(),
-  rule: jsonb().$type<CollectionRule>().notNull(),
-  art: jsonb().$type<ArtJson>().notNull(),
+  title: json().$type<L>().notNull(),
+  description: json().$type<L>().notNull(),
+  rule: json().$type<CollectionRule>().notNull(),
+  art: json().$type<ArtJson>().notNull(),
   banner: text(),
   sort: integer().notNull().default(0),
-  hidden: boolean().notNull().default(false),
+  hidden: bool().notNull().default(false),
   updatedAt: now(),
 });
 
 /** Every change to stock, with its reason. */
-export const stockMovements = pgTable(
+export const stockMovements = sqliteTable(
   "stock_movements",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     productSlug: text().notNull(),
     delta: integer().notNull(),
     reason: text().$type<"sale" | "return" | "manual" | "damaged" | "cancel" | "restock">().notNull(),
@@ -197,14 +205,14 @@ export const stockMovements = pgTable(
     note: text(),
     createdAt: now(),
   },
-  (t) => [index().on(t.productSlug, t.createdAt)],
+  (t) => [index("stock_movements_product_slug_created_at_idx").on(t.productSlug, t.createdAt)],
 );
 
 /** Pieces held for a shopper while their checkout is open. */
-export const stockReservations = pgTable(
+export const stockReservations = sqliteTable(
   "stock_reservations",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     cartToken: text().notNull(),
     checkoutSessionId: text(),
     productSlug: text().notNull(),
@@ -213,28 +221,28 @@ export const stockReservations = pgTable(
     expiresAt: at().notNull(),
     createdAt: now(),
   },
-  (t) => [index().on(t.productSlug, t.status), index().on(t.cartToken), index().on(t.checkoutSessionId)],
+  (t) => [index("stock_reservations_product_slug_status_idx").on(t.productSlug, t.status), index("stock_reservations_cart_token_idx").on(t.cartToken), index("stock_reservations_checkout_session_id_idx").on(t.checkoutSessionId)],
 );
 
 /** Checkout sessions started on the site: for abandoned checkouts and conversion. */
-export const checkoutSessions = pgTable(
+export const checkoutSessions = sqliteTable(
   "checkout_sessions",
   {
     id: text().primaryKey(),
     cartToken: text(),
     status: text().$type<"open" | "complete" | "expired">().notNull().default("open"),
     locale: text(),
-    items: jsonb().$type<{ slug: string; qty: number }[]>().notNull(),
+    items: json().$type<{ slug: string; qty: number }[]>().notNull(),
     totalCents: integer().notNull(),
     email: text(),
     createdAt: now(),
     closedAt: at(),
   },
-  (t) => [index().on(t.createdAt)],
+  (t) => [index("checkout_sessions_created_at_idx").on(t.createdAt)],
 );
 
-export const materials = pgTable("materials", {
-  id: serial().primaryKey(),
+export const materials = sqliteTable("materials", {
+  id: integer().primaryKey({ autoIncrement: true }),
   name: text().notNull(),
   unit: text().notNull().default("ud."),
   stock: integer().notNull().default(0),
@@ -242,7 +250,7 @@ export const materials = pgTable("materials", {
   createdAt: now(),
 });
 
-export const productMaterials = pgTable(
+export const productMaterials = sqliteTable(
   "product_materials",
   {
     productSlug: text().notNull(),
@@ -277,15 +285,15 @@ export type Address = {
   country?: string | null;
 };
 
-export const orders = pgTable(
+export const orders = sqliteTable(
   "orders",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     kind: text().$type<"shop" | "commission">().notNull().default("shop"),
     commissionId: integer(),
     stripeSessionId: text().unique(),
     paymentIntentId: text(),
-    livemode: boolean().notNull().default(false),
+    livemode: bool().notNull().default(false),
     status: text().$type<OrderStatus>().notNull(),
     productionStage: text(),
     assigneeId: integer().references(() => adminUsers.id, { onDelete: "set null" }),
@@ -293,7 +301,7 @@ export const orders = pgTable(
     name: text(),
     phone: text(),
     locale: text(),
-    shippingAddress: jsonb().$type<Address>(),
+    shippingAddress: json().$type<Address>(),
     country: text(),
     /** Store currency (EUR). With Adaptive Pricing the customer may have paid in another. */
     currency: text().notNull().default("eur"),
@@ -316,17 +324,17 @@ export const orders = pgTable(
     trackingNumber: text(),
     finishedPhoto: text(),
     notes: text(),
-    oversold: boolean().notNull().default(false),
+    oversold: bool().notNull().default(false),
     createdAt: now(),
     updatedAt: now(),
   },
-  (t) => [index().on(t.status), index().on(t.createdAt), index().on(t.email)],
+  (t) => [index("orders_status_idx").on(t.status), index("orders_created_at_idx").on(t.createdAt), index("orders_email_idx").on(t.email)],
 );
 
-export const orderItems = pgTable(
+export const orderItems = sqliteTable(
   "order_items",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     orderId: integer()
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
@@ -336,45 +344,45 @@ export const orderItems = pgTable(
     unitAmount: integer().notNull(),
     total: integer().notNull(),
     tax: integer().notNull().default(0),
-    editionNumbers: jsonb().$type<number[]>(),
+    editionNumbers: json().$type<number[]>(),
   },
-  (t) => [index().on(t.orderId), index().on(t.productSlug)],
+  (t) => [index("order_items_order_id_idx").on(t.orderId), index("order_items_product_slug_idx").on(t.productSlug)],
 );
 
-export const orderEvents = pgTable(
+export const orderEvents = sqliteTable(
   "order_events",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     orderId: integer()
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     type: text().notNull(),
     message: text().notNull(),
     actorId: integer().references(() => adminUsers.id, { onDelete: "set null" }),
-    data: jsonb().$type<Record<string, unknown>>(),
+    data: json().$type<Record<string, unknown>>(),
     createdAt: now(),
   },
-  (t) => [index().on(t.orderId)],
+  (t) => [index("order_events_order_id_idx").on(t.orderId)],
 );
 
-export const returns = pgTable(
+export const returns = sqliteTable(
   "returns",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     orderId: integer()
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
     status: text().$type<"requested" | "approved" | "received" | "refunded" | "rejected">().notNull().default("requested"),
-    items: jsonb().$type<{ orderItemId: number; quantity: number }[]>().notNull(),
+    items: json().$type<{ orderItemId: number; quantity: number }[]>().notNull(),
     reason: text(),
     note: text(),
     refundAmount: integer(),
     stripeRefundId: text(),
-    restocked: boolean().notNull().default(false),
+    restocked: bool().notNull().default(false),
     createdAt: now(),
     updatedAt: now(),
   },
-  (t) => [index().on(t.orderId)],
+  (t) => [index("returns_order_id_idx").on(t.orderId)],
 );
 
 /* ───────────── Bespoke commissions ───────────── */
@@ -397,10 +405,10 @@ export type Quote = {
   sentAt: string;
 };
 
-export const commissions = pgTable(
+export const commissions = sqliteTable(
   "commissions",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     /** SHA-256 of the private link token the customer uses, for lookups. */
     tokenHash: text().notNull().unique(),
     /** The same token encrypted with ADMIN_SECRET, so emails can repeat the link. */
@@ -412,9 +420,9 @@ export const commissions = pgTable(
     locale: text().notNull().default("es"),
     baseModel: text(),
     brief: text().notNull(),
-    referenceImages: jsonb().$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    referenceImages: json().$type<string[]>().notNull().$defaultFn(() => []),
     rights: text().$type<"own_idea" | "existing_character" | "unknown">().notNull().default("unknown"),
-    quote: jsonb().$type<Quote>(),
+    quote: json().$type<Quote>(),
     depositCents: integer(),
     depositPaidAt: at(),
     balancePaidAt: at(),
@@ -423,11 +431,11 @@ export const commissions = pgTable(
     createdAt: now(),
     updatedAt: now(),
   },
-  (t) => [index().on(t.status)],
+  (t) => [index("commissions_status_idx").on(t.status)],
 );
 
-export const commissionSketches = pgTable("commission_sketches", {
-  id: serial().primaryKey(),
+export const commissionSketches = sqliteTable("commission_sketches", {
+  id: integer().primaryKey({ autoIncrement: true }),
   commissionId: integer()
     .notNull()
     .references(() => commissions.id, { onDelete: "cascade" }),
@@ -439,8 +447,8 @@ export const commissionSketches = pgTable("commission_sketches", {
   decidedAt: at(),
 });
 
-export const commissionMessages = pgTable("commission_messages", {
-  id: serial().primaryKey(),
+export const commissionMessages = sqliteTable("commission_messages", {
+  id: integer().primaryKey({ autoIncrement: true }),
   commissionId: integer()
     .notNull()
     .references(() => commissions.id, { onDelete: "cascade" }),
@@ -452,36 +460,36 @@ export const commissionMessages = pgTable("commission_messages", {
 
 /* ───────────── Inbox and newsletter ───────────── */
 
-export const messages = pgTable(
+export const messages = sqliteTable(
   "messages",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     email: text().notNull(),
     phone: text(),
     body: text().notNull(),
     locale: text(),
     status: text().$type<"new" | "answered" | "closed">().notNull().default("new"),
-    spam: boolean().notNull().default(false),
+    spam: bool().notNull().default(false),
     createdAt: now(),
     updatedAt: now(),
   },
-  (t) => [index().on(t.status)],
+  (t) => [index("messages_status_idx").on(t.status)],
 );
 
-export const messageReplies = pgTable("message_replies", {
-  id: serial().primaryKey(),
+export const messageReplies = sqliteTable("message_replies", {
+  id: integer().primaryKey({ autoIncrement: true }),
   messageId: integer()
     .notNull()
     .references(() => messages.id, { onDelete: "cascade" }),
   authorId: integer().references(() => adminUsers.id, { onDelete: "set null" }),
   body: text().notNull(),
-  sent: boolean().notNull().default(false),
+  sent: bool().notNull().default(false),
   createdAt: now(),
 });
 
-export const subscribers = pgTable("subscribers", {
-  id: serial().primaryKey(),
+export const subscribers = sqliteTable("subscribers", {
+  id: integer().primaryKey({ autoIncrement: true }),
   email: text().notNull().unique(),
   locale: text(),
   source: text(),
@@ -491,50 +499,51 @@ export const subscribers = pgTable("subscribers", {
 
 /* ───────────── Content ───────────── */
 
-export const posts = pgTable("posts", {
-  id: serial().primaryKey(),
+export const posts = sqliteTable("posts", {
+  id: integer().primaryKey({ autoIncrement: true }),
   slug: text().notNull().unique(),
-  title: jsonb().$type<L>().notNull(),
-  excerpt: jsonb().$type<L>().notNull(),
-  category: jsonb().$type<L>().notNull(),
-  body: jsonb().$type<L>().notNull(),
+  title: json().$type<L>().notNull(),
+  excerpt: json().$type<L>().notNull(),
+  category: json().$type<L>().notNull(),
+  body: json().$type<L>().notNull(),
   author: text().notNull(),
-  tags: jsonb().$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  tags: json().$type<string[]>().notNull().$defaultFn(() => []),
   minutes: integer().notNull().default(3),
   cover: text(),
-  art: jsonb().$type<ArtJson>().notNull(),
+  art: json().$type<ArtJson>().notNull(),
   status: text().$type<"draft" | "published">().notNull().default("published"),
-  publishedAt: date().notNull(),
+  /** YYYY-MM-DD */
+  publishedAt: text().notNull(),
   updatedAt: now(),
 });
 
 export type PageSection = { h: L; body: L; table?: { head: L[]; rows: L[][] } };
 
-export const pages = pgTable("pages", {
+export const pages = sqliteTable("pages", {
   slug: text().primaryKey(),
-  title: jsonb().$type<L>().notNull(),
-  sub: jsonb().$type<L>().notNull(),
-  sections: jsonb().$type<PageSection[]>().notNull(),
+  title: json().$type<L>().notNull(),
+  sub: json().$type<L>().notNull(),
+  sections: json().$type<PageSection[]>().notNull(),
   updatedAt: now(),
   updatedBy: integer().references(() => adminUsers.id, { onDelete: "set null" }),
 });
 
-export const pageVersions = pgTable(
+export const pageVersions = sqliteTable(
   "page_versions",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     pageSlug: text().notNull(),
-    title: jsonb().$type<L>().notNull(),
-    sub: jsonb().$type<L>().notNull(),
-    sections: jsonb().$type<PageSection[]>().notNull(),
+    title: json().$type<L>().notNull(),
+    sub: json().$type<L>().notNull(),
+    sections: json().$type<PageSection[]>().notNull(),
     authorId: integer().references(() => adminUsers.id, { onDelete: "set null" }),
     createdAt: now(),
   },
-  (t) => [index().on(t.pageSlug, t.createdAt)],
+  (t) => [index("page_versions_page_slug_created_at_idx").on(t.pageSlug, t.createdAt)],
 );
 
 /** Overrides for the site's interface text, by dotted key ("ui.cart.title"). */
-export const translations = pgTable(
+export const translations = sqliteTable(
   "translations",
   {
     key: text().notNull(),
@@ -548,10 +557,11 @@ export const translations = pgTable(
 /* ───────────── Analytics ───────────── */
 
 /** Anonymous daily counters: no cookies, no personal data. */
-export const analyticsDaily = pgTable(
+export const analyticsDaily = sqliteTable(
   "analytics_daily",
   {
-    day: date().notNull(),
+    /** YYYY-MM-DD */
+    day: text().notNull(),
     metric: text().$type<"visit" | "view" | "add_to_cart" | "checkout_start">().notNull(),
     key: text().notNull().default(""),
     count: integer().notNull().default(0),
@@ -560,10 +570,10 @@ export const analyticsDaily = pgTable(
 );
 
 /** Uploaded files (photos, sketches, banners). */
-export const files = pgTable(
+export const files = sqliteTable(
   "files",
   {
-    id: serial().primaryKey(),
+    id: integer().primaryKey({ autoIncrement: true }),
     url: text().notNull(),
     pathname: text().notNull(),
     contentType: text().notNull(),
@@ -574,5 +584,5 @@ export const files = pgTable(
     createdBy: integer().references(() => adminUsers.id, { onDelete: "set null" }),
     createdAt: now(),
   },
-  (t) => [uniqueIndex().on(t.pathname)],
+  (t) => [uniqueIndex("files_pathname_unique").on(t.pathname)],
 );

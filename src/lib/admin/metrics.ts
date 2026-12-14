@@ -28,10 +28,10 @@ export async function revenue(from: Date, to = new Date()) {
   const [r] = await db
     .select({
       orders: count(),
-      gross: sql<number>`coalesce(sum(${orders.total}), 0)::int`,
-      refunded: sql<number>`coalesce(sum(${orders.refunded}), 0)::int`,
-      tax: sql<number>`coalesce(sum(${orders.tax}), 0)::int`,
-      fees: sql<number>`coalesce(sum(${orders.fee}), 0)::int`,
+      gross: sql<number>`coalesce(sum(${orders.total}), 0)`,
+      refunded: sql<number>`coalesce(sum(${orders.refunded}), 0)`,
+      tax: sql<number>`coalesce(sum(${orders.tax}), 0)`,
+      fees: sql<number>`coalesce(sum(${orders.fee}), 0)`,
     })
     .from(orders)
     .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, from), lte(orders.paidAt, to)));
@@ -42,7 +42,7 @@ export async function revenue(from: Date, to = new Date()) {
 export async function bestSellers(from: Date, limit = 8) {
   const db = await getDb();
   return db
-    .select({ slug: orderItems.productSlug, name: orderItems.name, qty: sql<number>`sum(${orderItems.quantity})::int`, total: sql<number>`sum(${orderItems.total})::int` })
+    .select({ slug: orderItems.productSlug, name: orderItems.name, qty: sql<number>`sum(${orderItems.quantity})`, total: sql<number>`sum(${orderItems.total})` })
     .from(orderItems)
     .innerJoin(orders, eq(orders.id, orderItems.orderId))
     .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, from)))
@@ -57,8 +57,8 @@ export async function byCountry(from: Date, to = new Date()) {
     .select({
       country: orders.country,
       orders: count(),
-      total: sql<number>`coalesce(sum(${orders.total} - ${orders.refunded}), 0)::int`,
-      tax: sql<number>`coalesce(sum(${orders.tax}), 0)::int`,
+      total: sql<number>`coalesce(sum(${orders.total} - ${orders.refunded}), 0)`,
+      tax: sql<number>`coalesce(sum(${orders.tax}), 0)`,
     })
     .from(orders)
     .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, from), lte(orders.paidAt, to)))
@@ -71,16 +71,16 @@ export async function monthly(year = new Date().getFullYear()) {
   const db = await getDb();
   const rows = await db
     .select({
-      month: sql<number>`extract(month from ${orders.paidAt})::int`,
-      gross: sql<number>`coalesce(sum(${orders.total}), 0)::int`,
-      refunded: sql<number>`coalesce(sum(${orders.refunded}), 0)::int`,
-      tax: sql<number>`coalesce(sum(${orders.tax}), 0)::int`,
-      fees: sql<number>`coalesce(sum(${orders.fee}), 0)::int`,
+      month: sql<number>`cast(strftime('%m', ${orders.paidAt} / 1000, 'unixepoch') as integer)`,
+      gross: sql<number>`coalesce(sum(${orders.total}), 0)`,
+      refunded: sql<number>`coalesce(sum(${orders.refunded}), 0)`,
+      tax: sql<number>`coalesce(sum(${orders.tax}), 0)`,
+      fees: sql<number>`coalesce(sum(${orders.fee}), 0)`,
       orders: count(),
     })
     .from(orders)
     .where(and(inArray(orders.status, [...COUNTED]), gte(orders.paidAt, startOfYear(year)), lt(orders.paidAt, startOfYear(year + 1))))
-    .groupBy(sql`extract(month from ${orders.paidAt})`);
+    .groupBy(sql`cast(strftime('%m', ${orders.paidAt} / 1000, 'unixepoch') as integer)`);
   return Array.from({ length: 12 }, (_, i) => rows.find((r) => r.month === i + 1) ?? { month: i + 1, gross: 0, refunded: 0, tax: 0, fees: 0, orders: 0 });
 }
 
@@ -94,7 +94,7 @@ export async function euDistanceSales(year = new Date().getFullYear(), home = "E
   const [r] = await db
     .select({
       // Refunds reduce the sale in proportion, VAT included.
-      net: sql<number>`coalesce(sum((${orders.total} - ${orders.tax}) * (1 - ${orders.refunded}::float / greatest(${orders.total}, 1))), 0)::int`,
+      net: sql<number>`coalesce(sum((${orders.total} - ${orders.tax}) * (1 - ${orders.refunded} * 1.0 / max(${orders.total}, 1))), 0)`,
       orders: count(),
     })
     .from(orders)

@@ -2,8 +2,6 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Loaded by Node at runtime: the embedded dev database ships its own WebAssembly files.
-  serverExternalPackages: ["@electric-sql/pglite"],
   // Photos uploaded in the admin panel live in R2, public at files.nanudi.com
   // (src/lib/uploads.ts). next/image only optimises remote images from hosts listed here.
   images: {

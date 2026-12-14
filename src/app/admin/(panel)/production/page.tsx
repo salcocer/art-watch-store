@@ -25,7 +25,8 @@ export default async function ProductionPage() {
         .select({ orderId: orderItems.orderId, name: orderItems.name, qty: orderItems.quantity, kind: products.kind, photos: products.photos })
         .from(orderItems)
         .leftJoin(products, eq(products.slug, orderItems.productSlug))
-        .where(inArray(orderItems.orderId, list.map((r) => r.o.id)))
+        // A subquery rather than the list of ids: there can be more than D1's 100 values per statement.
+        .where(inArray(orderItems.orderId, db.select({ id: orders.id }).from(orders).where(inArray(orders.status, ["paid", "in_production", "ready"]))))
     : [];
 
   const columns = [...store.stages.map((s) => ({ key: s, label: s })), { key: "__ready", label: "Listo para enviar" }];

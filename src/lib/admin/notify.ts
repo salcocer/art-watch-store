@@ -1,6 +1,7 @@
 import "server-only";
 import { isNull } from "drizzle-orm";
 import { getDb } from "@/db";
+import { insertEach } from "@/db/batch";
 import { adminUsers, notifications } from "@/db/schema";
 import { can, type Permission } from "./dal";
 import { sendMail } from "../mail";
@@ -23,7 +24,7 @@ export async function notify(type: NotifyType, title: string, body?: string, lin
   const db = await getDb();
   const team = (await db.select().from(adminUsers).where(isNull(adminUsers.disabledAt))).filter((u) => can(u.role, AUDIENCE[type]));
   if (!team.length) return;
-  await db.insert(notifications).values(team.map((u) => ({ userId: u.id, type, title, body: body ?? null, link: link ?? null })));
+  await insertEach(db, notifications, team.map((u) => ({ userId: u.id, type, title, body: body ?? null, link: link ?? null })));
   const emails = team.filter((u) => u.notify.includes(type)).map((u) => u.email);
   if (emails.length) {
     const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";

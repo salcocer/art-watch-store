@@ -12,6 +12,10 @@ import type { Art } from "./catalog";
 
 export const CONTENT_TAG = "content";
 
+// In development the cache is kept on disk across restarts: a key per server start
+// keeps it from hiding content added by a migration or the seed (as in catalog-server.ts).
+const DEV_RUN = process.env.NODE_ENV === "development" ? `-${Date.now()}` : "";
+
 const loadPosts = unstable_cache(
   async (today: string): Promise<Post[]> => {
     const db = await getDb();
@@ -34,7 +38,7 @@ const loadPosts = unstable_cache(
       art: p.art as Art,
     }));
   },
-  ["posts-v1"],
+  ["posts-v1" + DEV_RUN],
   { tags: [CONTENT_TAG] },
 );
 
@@ -53,7 +57,7 @@ const loadPolicies = unstable_cache(
     const rows = await db.select().from(pages).orderBy(asc(pages.slug));
     return rows.map((p) => ({ slug: p.slug, title: p.title, sub: p.sub, sections: p.sections }));
   },
-  ["policies-v1"],
+  ["policies-v1" + DEV_RUN],
   { tags: [CONTENT_TAG] },
 );
 
@@ -73,7 +77,7 @@ const loadOverrides = unstable_cache(
     for (const r of rows) (out[r.locale] ??= {})[r.key] = r.value;
     return out;
   },
-  ["translations-v1"],
+  ["translations-v1" + DEV_RUN],
   { tags: [CONTENT_TAG] },
 );
 

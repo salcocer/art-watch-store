@@ -40,7 +40,7 @@ async function Products({ db }: { db: DB }) {
   const [rows, holds] = await Promise.all([
     db.select().from(products).where(isNotNull(products.stock)).orderBy(asc(products.stock), asc(products.name)),
     db
-      .select({ slug: stockReservations.productSlug, n: sql<number>`sum(${stockReservations.quantity})::int` })
+      .select({ slug: stockReservations.productSlug, n: sql<number>`sum(${stockReservations.quantity})` })
       .from(stockReservations)
       .where(and(eq(stockReservations.status, "held"), gt(stockReservations.expiresAt, fromNow())))
       .groupBy(stockReservations.productSlug),
@@ -119,7 +119,7 @@ async function Materials({ db }: { db: DB }) {
     db.select({ slug: products.slug, name: products.name }).from(products).orderBy(asc(products.name)),
     // Watches still to make: their parts are already deducted, so this shows what's committed.
     db
-      .select({ slug: orderItems.productSlug, qty: sql<number>`sum(${orderItems.quantity})::int` })
+      .select({ slug: orderItems.productSlug, qty: sql<number>`sum(${orderItems.quantity})` })
       .from(orderItems)
       .innerJoin(orders, eq(orders.id, orderItems.orderId))
       .where(inArray(orders.status, ["paid", "in_production"]))

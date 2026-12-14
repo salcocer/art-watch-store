@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, lt, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, like, inArray, lt, or, type SQL } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Empty, PageHead, Tabs, Thumb } from "@/components/admin/ui";
@@ -35,7 +35,7 @@ export default async function OrdersPage({ searchParams }: Props) {
   if (term) {
     const num = Number(term.replace("#", ""));
     where.push(
-      or(ilike(orders.email, `%${term}%`), ilike(orders.name, `%${term}%`), ...(Number.isInteger(num) && num > 1000 ? [eq(orders.id, num - 1000)] : []))!,
+      or(like(orders.email, `%${term}%`), like(orders.name, `%${term}%`), ...(Number.isInteger(num) && num > 1000 ? [eq(orders.id, num - 1000)] : []))!,
     );
   }
   const perPage = 50;

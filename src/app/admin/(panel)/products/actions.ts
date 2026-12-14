@@ -5,6 +5,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/admin/action-form";
 import { getDb } from "@/db";
+import { chunk, runBatch } from "@/db/batch";
 import { orderItems, productMaterials, products, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
@@ -226,19 +227,22 @@ export async function bulkPrices(_: ActionResult, form: FormData): Promise<Actio
   const pct = Number(t(form, "percent").replace(",", "."));
   if (!slugs.length) return { error: "Elige al menos un producto." };
   const db = await getDb();
+  // In chunks: a long selection would pass D1's limit of 100 values per statement.
+  const updateAll = (set: Partial<typeof products.$inferInsert> | Record<string, unknown>) =>
+    runBatch(
+      db,
+      chunk(slugs).map((part) => db.update(products).set(set).where(inArray(products.slug, part))),
+    );
   if (op === "status") {
     const status = t(form, "status") as "draft" | "published" | "archived";
     if (!["draft", "published", "archived"].includes(status)) return { error: "Estado no válido." };
-    await db.update(products).set({ status, updatedAt: new Date() }).where(inArray(products.slug, slugs));
+    await updateAll({ status, updatedAt: new Date() });
     await audit(admin.id, "product.update", { type: "products", id: slugs.join(",") }, { status });
     refresh();
     return { ok: `${slugs.length} productos actualizados.` };
   }
   if (op === "endsale") {
-    await db
-      .update(products)
-      .set({ priceCents: sql`coalesce(${products.compareAtCents}, ${products.priceCents})`, compareAtCents: null, updatedAt: new Date() })
-      .where(inArray(products.slug, slugs));
+    await updateAll({ priceCents: sql`coalesce(${products.compareAtCents}, ${products.priceCents})`, compareAtCents: null, updatedAt: new Date() });
     await audit(admin.id, "sale.apply", { type: "products", id: slugs.join(",") }, { op });
     refresh();
     return { ok: "Rebajas quitadas: vuelven a su precio normal." };
@@ -246,20 +250,14 @@ export async function bulkPrices(_: ActionResult, form: FormData): Promise<Actio
   if (!(pct > 0 && pct < 90)) return { error: "Escribe un porcentaje entre 1 y 89." };
   if (op === "sale") {
     // Original price becomes the struck-through price; products already on sale keep theirs.
-    await db
-      .update(products)
-      .set({
-        compareAtCents: sql`coalesce(${products.compareAtCents}, ${products.priceCents})`,
-        priceCents: sql`round(coalesce(${products.compareAtCents}, ${products.priceCents}) * ${(100 - pct) / 100} / 100.0) * 100`,
-        updatedAt: new Date(),
-      })
-      .where(inArray(products.slug, slugs));
+    await updateAll({
+      compareAtCents: sql`coalesce(${products.compareAtCents}, ${products.priceCents})`,
+      priceCents: sql`cast(round(coalesce(${products.compareAtCents}, ${products.priceCents}) * ${(100 - pct) / 100} / 100.0) * 100 as integer)`,
+      updatedAt: new Date(),
+    });
   } else if (op === "up" || op === "down") {
     const factor = op === "up" ? 1 + pct / 100 : 1 - pct / 100;
-    await db
-      .update(products)
-      .set({ priceCents: sql`round(${products.priceCents} * ${factor} / 100.0) * 100`, updatedAt: new Date() })
-      .where(inArray(products.slug, slugs));
+    await updateAll({ priceCents: sql`cast(round(${products.priceCents} * ${factor} / 100.0) * 100 as integer)`, updatedAt: new Date() });
   } else return { error: "Elige una acción." };
   await audit(admin.id, op === "sale" ? "sale.apply" : "product.price", { type: "products", id: slugs.join(",") }, { op, pct });
   refresh();

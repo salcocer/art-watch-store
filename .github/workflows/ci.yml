@@ -22,24 +22,11 @@ jobs:
 
   site:
     # The built Worker in Cloudflare's local runtime (workerd, through wrangler dev),
-    # with Postgres behind its Hyperdrive binding, tested over HTTP and in a browser
+    # with empty local copies of D1 and R2, tested over HTTP and in a browser
     # (docs/testing.md).
     name: Site tests (Cloudflare Workers)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nanudi
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/nanudi
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +36,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # Runs `npm run build` (migrations + next build), then bundles the Worker.
       - run: npx opennextjs-cloudflare build
       - run: npm run test:site
       - uses: actions/upload-artifact@v4

@@ -1,4 +1,4 @@
-import { count, desc, ilike, inArray, max, sql } from "drizzle-orm";
+import { count, desc, like, inArray, max, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, Notice, PageHead, Tabs } from "@/components/admin/ui";
@@ -15,11 +15,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   await requirePermission("customers");
   const { q = "", seg = "all", erased } = await searchParams;
   const db = await getDb();
-  const spent = sql<number>`sum(${orders.total} - ${orders.refunded})::int`;
+  const spent = sql<number>`sum(${orders.total} - ${orders.refunded})`;
   let query = db
     .select({ email: orders.email, name: max(orders.name), country: max(orders.country), orders: count(), spent, last: max(orders.paidAt) })
     .from(orders)
-    .where(q.trim() ? ilike(orders.email, `%${q.trim()}%`) : inArray(orders.status, [...COUNTED]))
+    .where(q.trim() ? like(orders.email, `%${q.trim()}%`) : inArray(orders.status, [...COUNTED]))
     .groupBy(orders.email)
     .$dynamic();
   if (seg === "repeat") query = query.having(sql`count(*) >= 2`);

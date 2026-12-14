@@ -1,5 +1,4 @@
-// Cloudflare Workers config (CLOUDFLARE_DEPLOY.md). The ID marked REPLACE comes
-// from Part A of that guide; local development and `npm run preview` work without it.
+// Cloudflare Workers config (CLOUDFLARE_DEPLOY.md).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nanudi",
@@ -9,24 +8,19 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "nanudi" }],
-  // Postgres (Neon) through Hyperdrive, created with --caching-disabled.
-  // Locally, `npm run preview` connects to localConnectionString instead
-  // (or CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE).
-  "hyperdrive": [
-    {
-      "binding": "HYPERDRIVE",
-      "id": "REPLACE_WITH_HYPERDRIVE_ID",
-      "localConnectionString": "postgres://postgres:postgres@localhost:5432/nanudi"
-    }
-  ],
   "r2_buckets": [
     // Photos uploaded in the admin panel (public at files.nanudi.com).
     { "binding": "UPLOADS", "bucket_name": "nanudi-uploads" },
     // Next's page cache (private).
     { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "nanudi-next-cache" }
   ],
-  // Cache tags, so saving in the admin panel updates the shop.
-  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "nanudi-next-tags", "database_id": "64b88a95-2767-4ac6-b602-6e368cf0872a" }],
+  "d1_databases": [
+    // The shop's database (src/db/schema.ts). Migrations: drizzle/, applied by
+    // `npm run db:migrate` (local) and `npm run db:migrate:remote` (production).
+    { "binding": "DB", "database_name": "nanudi-db", "database_id": "3ed49a94-b74e-4364-8e5e-93ac1a362e6e", "migrations_dir": "drizzle" },
+    // Cache tags, so saving in the admin panel updates the shop.
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "nanudi-next-tags", "database_id": "64b88a95-2767-4ac6-b602-6e368cf0872a" }
+  ],
   "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   // Resizes uploads and optimises next/image.

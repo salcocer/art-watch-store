@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/db";
+import { runBatch } from "@/db/batch";
 import { checkoutSessions, materials, orderEvents, orderItems, orders, productMaterials, products, stockMovements, stockReservations, type OrderStatus } from "@/db/schema";
 import { notify } from "./admin/notify";
 import { addBusinessDays, eur, orderNumber } from "./admin/format";
@@ -50,105 +51,138 @@ export async function recordCheckout(stripe: Stripe, sessionId: string) {
   const now = new Date();
 
   const db = await getDb();
-  const result = await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(orders).where(eq(orders.stripeSessionId, session.id)).for("update");
-    if (existing) {
-      // Only move forward: a late "completed" event can't undo "paid".
-      if (existing.status === "awaiting_payment" && paid) {
-        await tx
-          .update(orders)
-          .set({ status: "paid", paidAt: now, dueAt: addBusinessDays(now, store.buildDaysMax), updatedAt: now })
-          .where(eq(orders.id, existing.id));
-        await tx.insert(orderEvents).values({ orderId: existing.id, type: "paid", message: "Pago confirmado" });
-        return { order: existing, created: false, becamePaid: true, oversold: [] as string[] };
+  type Order = typeof orders.$inferSelect;
+  type Result = { order: Order; created: boolean; becamePaid: boolean; oversold: string[] };
+
+  /** The order already exists: only move forward (a late "completed" event can't undo "paid"). */
+  async function moveForward(existing: Order): Promise<Result> {
+    if (existing.status === "awaiting_payment" && paid) {
+      const [updated] = await db
+        .update(orders)
+        .set({ status: "paid", paidAt: now, dueAt: addBusinessDays(now, store.buildDaysMax), updatedAt: now })
+        .where(and(eq(orders.id, existing.id), eq(orders.status, "awaiting_payment")))
+        .returning();
+      if (updated) {
+        await db.insert(orderEvents).values({ orderId: existing.id, type: "paid", message: "Pago confirmado" });
+        return { order: updated, created: false, becamePaid: true, oversold: [] as string[] };
       }
-      return { order: existing, created: false, becamePaid: false, oversold: [] as string[] };
     }
+    return { order: existing, created: false, becamePaid: false, oversold: [] as string[] };
+  }
 
-    const [order] = await tx
-      .insert(orders)
-      .values({
-        stripeSessionId: session.id,
-        paymentIntentId: pi?.id ?? (typeof session.payment_intent === "string" ? session.payment_intent : null),
-        livemode: session.livemode,
-        status,
-        email: session.customer_details?.email ?? null,
-        name: shipping?.name ?? session.customer_details?.name ?? null,
-        phone: session.customer_details?.phone ?? null,
-        locale: session.locale ?? null,
-        shippingAddress: shipping ? { name: shipping.name, ...shipping.address } : null,
-        country: shipping?.address?.country ?? session.customer_details?.address?.country ?? null,
-        currency: session.currency_conversion?.source_currency ?? session.currency ?? "eur",
-        presentmentCurrency: session.currency_conversion ? session.currency : null,
-        presentmentTotal: session.currency_conversion ? session.amount_total : null,
-        subtotal: conv(session.amount_subtotal ?? 0),
-        tax: conv(session.total_details?.amount_tax ?? 0),
-        shippingAmount: conv(session.total_details?.amount_shipping ?? 0),
-        discount: conv(session.total_details?.amount_discount ?? 0),
-        total: conv(session.amount_total ?? 0),
-        fee: bt?.fee ?? null,
-        promoCode: promo && typeof promo === "object" ? promo.code : null,
-        giftNote,
-        paidAt: paid ? now : null,
-        dueAt: paid ? addBusinessDays(now, store.buildDaysMax) : null,
-      })
-      .returning();
-
-    const oversold: string[] = [];
-    for (const line of lines) {
-      const product = line.price?.product;
-      const slug = product && typeof product === "object" && !("deleted" in product && product.deleted) ? (product as Stripe.Product).metadata.slug : undefined;
-      const qty = line.quantity ?? 1;
-      let editions: number[] | null = null;
-      if (slug) {
-        const [p] = await tx.select().from(products).where(eq(products.slug, slug)).for("update");
-        if (p) {
-          const set: Partial<typeof products.$inferInsert> = { updatedAt: now };
-          if (p.edition) {
-            editions = Array.from({ length: qty }, (_, i) => p.editionsSold + i + 1);
-            set.editionsSold = p.editionsSold + qty;
-          }
-          if (p.stock != null) {
-            set.stock = p.stock - qty;
-            if (set.stock < 0) oversold.push(p.name);
-            await tx.insert(stockMovements).values({ productSlug: slug, delta: -qty, reason: "sale", orderId: order!.id });
-          }
-          await tx.update(products).set(set).where(eq(products.id, p.id));
-          // Parts this product uses (base watch, strap, box) come out of materials.
-          const parts = await tx.select().from(productMaterials).where(eq(productMaterials.productSlug, slug));
-          for (const part of parts) {
-            await tx
-              .update(materials)
-              .set({ stock: sql`${materials.stock} - ${part.quantity * qty}` })
-              .where(eq(materials.id, part.materialId));
-          }
-        }
-      }
-      await tx.insert(orderItems).values({
-        orderId: order!.id,
-        productSlug: slug ?? null,
-        name: line.description ?? "Artículo",
-        quantity: qty,
-        unitAmount: conv(line.price?.unit_amount ?? 0),
-        total: conv(line.amount_total),
-        tax: conv(line.amount_tax),
-        editionNumbers: editions,
-      });
-    }
-
-    await tx
-      .update(stockReservations)
-      .set({ status: "converted" })
-      .where(and(eq(stockReservations.checkoutSessionId, session.id), inArray(stockReservations.status, ["held", "released"])));
-    await tx.update(checkoutSessions).set({ status: "complete", closedAt: now, email: session.customer_details?.email ?? null }).where(eq(checkoutSessions.id, session.id));
-    if (oversold.length) await tx.update(orders).set({ oversold: true }).where(eq(orders.id, order!.id));
-    await tx.insert(orderEvents).values({
-      orderId: order!.id,
-      type: paid ? "paid" : "created",
-      message: paid ? "Pedido pagado" : "Pedido creado; esperando a que se confirme el pago",
-    });
-    return { order: order!, created: true, becamePaid: paid, oversold };
+  const items = lines.map((line) => {
+    const product = line.price?.product;
+    const slug = product && typeof product === "object" && !("deleted" in product && product.deleted) ? (product as Stripe.Product).metadata.slug : undefined;
+    return { line, slug, qty: line.quantity ?? 1 };
   });
+  const withProduct = items.filter((i): i is typeof i & { slug: string } => Boolean(i.slug));
+
+  async function create(): Promise<Result> {
+    // 1. Create the order and take the stock, atomically (D1 runs a batch as one transaction).
+    //    A second event for the same session fails here on the unique stripe_session_id,
+    //    and then nothing in the batch is written.
+    let created: unknown[];
+    try {
+      created = await runBatch(db, [
+        db
+          .insert(orders)
+          .values({
+            stripeSessionId: session.id,
+            paymentIntentId: pi?.id ?? (typeof session.payment_intent === "string" ? session.payment_intent : null),
+            livemode: session.livemode,
+            status,
+            email: session.customer_details?.email ?? null,
+            name: shipping?.name ?? session.customer_details?.name ?? null,
+            phone: session.customer_details?.phone ?? null,
+            locale: session.locale ?? null,
+            shippingAddress: shipping ? { name: shipping.name, ...shipping.address } : null,
+            country: shipping?.address?.country ?? session.customer_details?.address?.country ?? null,
+            currency: session.currency_conversion?.source_currency ?? session.currency ?? "eur",
+            presentmentCurrency: session.currency_conversion ? session.currency : null,
+            presentmentTotal: session.currency_conversion ? session.amount_total : null,
+            subtotal: conv(session.amount_subtotal ?? 0),
+            tax: conv(session.total_details?.amount_tax ?? 0),
+            shippingAmount: conv(session.total_details?.amount_shipping ?? 0),
+            discount: conv(session.total_details?.amount_discount ?? 0),
+            total: conv(session.amount_total ?? 0),
+            fee: bt?.fee ?? null,
+            promoCode: promo && typeof promo === "object" ? promo.code : null,
+            giftNote,
+            paidAt: paid ? now : null,
+            dueAt: paid ? addBusinessDays(now, store.buildDaysMax) : null,
+          })
+          .returning(),
+        // Stock down (made-to-order pieces have none: NULL stays NULL); limited editions numbered.
+        ...withProduct.map((i) =>
+          db
+            .update(products)
+            .set({
+              stock: sql`${products.stock} - ${i.qty}`,
+              editionsSold: sql`CASE WHEN ${products.edition} > 0 THEN ${products.editionsSold} + ${i.qty} ELSE ${products.editionsSold} END`,
+              updatedAt: now,
+            })
+            .where(eq(products.slug, i.slug))
+            .returning({ name: products.name, stock: products.stock, edition: products.edition, editionsSold: products.editionsSold }),
+        ),
+      ]);
+    } catch (error) {
+      const [again] = await db.select().from(orders).where(eq(orders.stripeSessionId, session.id));
+      if (!again) throw error;
+      return moveForward(again);
+    }
+
+    {
+      const [orderRows, ...productRows] = created as [Order[], ...{ name: string; stock: number | null; edition: number | null; editionsSold: number }[][]];
+      const order = orderRows[0]!;
+      const after = new Map(withProduct.map((i, n) => [i.slug, productRows[n]?.[0]]));
+      const parts = withProduct.length ? await db.select().from(productMaterials).where(inArray(productMaterials.productSlug, withProduct.map((i) => i.slug))) : [];
+      const oversold: string[] = [];
+
+      // 2. Everything else about the order, in one batch.
+      await runBatch(db, [
+        ...items.map((i) => {
+          const p = i.slug ? after.get(i.slug) : undefined;
+          if (p && p.stock != null && p.stock < 0) oversold.push(p.name);
+          return db.insert(orderItems).values({
+            orderId: order.id,
+            productSlug: i.slug ?? null,
+            name: i.line.description ?? "Artículo",
+            quantity: i.qty,
+            unitAmount: conv(i.line.price?.unit_amount ?? 0),
+            total: conv(i.line.amount_total),
+            tax: conv(i.line.amount_tax),
+            editionNumbers: p?.edition ? Array.from({ length: i.qty }, (_, k) => p.editionsSold - i.qty + k + 1) : null,
+          });
+        }),
+        ...withProduct
+          .filter((i) => after.get(i.slug)?.stock != null)
+          .map((i) => db.insert(stockMovements).values({ productSlug: i.slug, delta: -i.qty, reason: "sale", orderId: order.id })),
+        // Parts this product uses (base watch, strap, box) come out of materials.
+        ...parts.map((part) => {
+          const qty = withProduct.find((i) => i.slug === part.productSlug)!.qty;
+          return db
+            .update(materials)
+            .set({ stock: sql`${materials.stock} - ${part.quantity * qty}` })
+            .where(eq(materials.id, part.materialId));
+        }),
+        db
+          .update(stockReservations)
+          .set({ status: "converted" })
+          .where(and(eq(stockReservations.checkoutSessionId, session.id), inArray(stockReservations.status, ["held", "released"]))),
+        db.update(checkoutSessions).set({ status: "complete", closedAt: now, email: session.customer_details?.email ?? null }).where(eq(checkoutSessions.id, session.id)),
+        db.insert(orderEvents).values({
+          orderId: order.id,
+          type: paid ? "paid" : "created",
+          message: paid ? "Pedido pagado" : "Pedido creado; esperando a que se confirme el pago",
+        }),
+      ]);
+      if (oversold.length) await db.update(orders).set({ oversold: true }).where(eq(orders.id, order.id));
+      return { order, created: true, becamePaid: paid, oversold };
+    }
+  }
+
+  const [existing] = await db.select().from(orders).where(eq(orders.stripeSessionId, session.id));
+  const result = existing ? await moveForward(existing) : await create();
 
   if (result.created || result.becamePaid) {
     const o = result.order;

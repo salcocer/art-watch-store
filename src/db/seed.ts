@@ -1,7 +1,8 @@
 import { count } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { POSTS } from "@/content/blog";
 import { POLICIES } from "@/content/policies";
+import { insertEach } from "./batch";
 import type { DB } from "./index";
 import { collections, pages, posts, products } from "./schema";
 import { PHOTO_SLOTS } from "@/lib/photo-slots";
@@ -12,16 +13,17 @@ import { SEED_COLLECTIONS, SEED_PRODUCTS } from "./seed-data/catalog";
 // Migrations run before this, so a migration that adds rows to one of these
 // tables must only do it when the table already has rows (WHERE EXISTS ...), and
 // the row must also be added here. Otherwise a new database skips the seed.
+// Rows go in one statement each (insertEach): D1 allows 100 bound values per statement.
 
 const cents = (euros: number) => Math.round(euros * 100);
 
 export async function seed(db: DB) {
-  const isEmpty = async (table: PgTable) => ((await db.select({ n: count() }).from(table))[0]?.n ?? 0) === 0;
+  const isEmpty = async (table: SQLiteTable) => ((await db.select({ n: count() }).from(table))[0]?.n ?? 0) === 0;
 
   if (await isEmpty(products)) {
-    await db
-      .insert(products)
-      .values(
+    await insertEach(
+      db,
+      products,
         SEED_PRODUCTS.map((p, i) => ({
           slug: p.slug,
           name: p.name,
@@ -43,14 +45,13 @@ export async function seed(db: DB) {
           baseModel: p.description.es.includes("correa de piel") ? "leather" : p.description.es.includes("brazalete de acero") ? "steel" : null,
           sort: i,
         })),
-      )
-      .onConflictDoNothing();
+    );
   }
 
   if (await isEmpty(collections)) {
-    await db
-      .insert(collections)
-      .values(
+    await insertEach(
+      db,
+      collections,
         SEED_COLLECTIONS.map((c, i) => ({
           slug: c.slug,
           title: c.title,
@@ -60,14 +61,13 @@ export async function seed(db: DB) {
           banner: c.banner ?? null,
           sort: i,
         })),
-      )
-      .onConflictDoNothing();
+    );
   }
 
   if (await isEmpty(posts)) {
-    await db
-      .insert(posts)
-      .values(
+    await insertEach(
+      db,
+      posts,
         POSTS.map((p) => ({
           slug: p.slug,
           title: p.title,
@@ -81,14 +81,14 @@ export async function seed(db: DB) {
           art: p.art,
           publishedAt: p.date,
         })),
-      )
-      .onConflictDoNothing();
+    );
   }
 
   if (await isEmpty(pages)) {
-    await db
-      .insert(pages)
-      .values(POLICIES.map((p) => ({ slug: p.slug, title: p.title, sub: p.sub, sections: p.sections })))
-      .onConflictDoNothing();
+    await insertEach(
+      db,
+      pages,
+      POLICIES.map((p) => ({ slug: p.slug, title: p.title, sub: p.sub, sections: p.sections })),
+    );
   }
 }

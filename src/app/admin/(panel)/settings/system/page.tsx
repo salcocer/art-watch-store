@@ -2,7 +2,7 @@ import { desc, isNotNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Badge, Card, PageHead } from "@/components/admin/ui";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { getDb, usingEmbeddedDb } from "@/db";
+import { getDb } from "@/db";
 import { webhookEvents } from "@/db/schema";
 import { requirePermission } from "@/lib/admin/dal";
 import { ago, dateTime } from "@/lib/admin/format";
@@ -33,9 +33,7 @@ export default async function SystemPage() {
   const hook = await lastWebhook();
   const db = await getDb();
   const failures = await db.select().from(webhookEvents).where(isNotNull(webhookEvents.error)).orderBy(desc(webhookEvents.receivedAt)).limit(10);
-  const embedded = usingEmbeddedDb();
   const cf: Partial<CloudflareEnv> = await getCloudflareContext({ async: true }).then((c) => c.env, () => ({}));
-  const prod = process.env.NODE_ENV === "production";
 
   const checks: Check[] = [
     { label: "Stripe", ok: Boolean(stripe && account), detail: stripe ? (account ? <>{live ? <Badge tone="green">Modo real</Badge> : <Badge tone="amber">Modo pruebas</Badge>} {account}</> : "La clave no funciona.") : "Falta STRIPE_SECRET_KEY." },
@@ -47,7 +45,7 @@ export default async function SystemPage() {
       ok: Boolean(process.env.STRIPE_WEBHOOK_SECRET) && hook.failed === 0,
       detail: !process.env.STRIPE_WEBHOOK_SECRET ? "Falta STRIPE_WEBHOOK_SECRET: los pedidos no se guardan." : hook.last ? `Último aviso procesado ${ago(hook.last.processedAt)} (${hook.last.type}). ${hook.failed ? `${hook.failed} con error.` : ""}` : "Configurado; todavía no ha llegado ningún aviso.",
     },
-    { label: "Base de datos", ok: !(prod && embedded), detail: embedded ? (prod ? "En producción hace falta Postgres (binding HYPERDRIVE)." : "Base de datos local de desarrollo (.data/).") : "Postgres (Hyperdrive). Comprueba en tu proveedor que hay copias de seguridad diarias." },
+    { label: "Base de datos", ok: Boolean(cf.DB), detail: cf.DB ? "Cloudflare D1 (nanudi-db). Copias: D1 guarda los últimos 30 días (Time Travel); exporta una copia antes de cambios grandes." : "Falta el binding DB (D1): ver wrangler.jsonc." },
     {
       label: "Fotos",
       ok: Boolean(cf.UPLOADS && cf.IMAGES),

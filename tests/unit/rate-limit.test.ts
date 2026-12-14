@@ -1,10 +1,10 @@
-import { sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
 import { rateLimits } from "@/db/schema";
 import { testDb } from "./helpers/db";
 
 let db: DB;
+let dispose: () => Promise<void>;
 vi.mock("@/db", () => ({ getDb: async () => db }));
 const { rateLimited } = await import("@/lib/rate-limit");
 
@@ -14,8 +14,9 @@ const from = (address: string, spoofed = "10.0.0.1") =>
 
 describe("rate limits", () => {
   beforeEach(async () => {
-    ({ db } = await testDb());
+    ({ db, dispose } = await testDb());
   });
+  afterEach(() => dispose());
 
   it("allows the limit, then refuses", async () => {
     const results = [];
@@ -34,7 +35,7 @@ describe("rate limits", () => {
   it("starts counting again when the window has passed", async () => {
     for (let i = 0; i < 6; i++) await rateLimited(from("203.0.113.4"), "contact");
     expect(await rateLimited(from("203.0.113.4"), "contact")).toBe(true);
-    await db.update(rateLimits).set({ windowStart: sql`now() - interval '61 minutes'` });
+    await db.update(rateLimits).set({ windowStart: new Date(Date.now() - 61 * 60_000) });
     expect(await rateLimited(from("203.0.113.4"), "contact")).toBe(false);
   });
 

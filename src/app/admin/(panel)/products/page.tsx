@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, like, or, type SQL } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
@@ -27,7 +27,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   if (status !== "all") where.push(eq(products.status, status as never));
   if (kind) where.push(eq(products.kind, kind as never));
   if (theme) where.push(eq(products.theme, theme));
-  if (q.trim()) where.push(or(ilike(products.name, `%${q.trim()}%`), ilike(products.slug, `%${q.trim()}%`))!);
+  if (q.trim()) where.push(or(like(products.name, `%${q.trim()}%`), like(products.slug, `%${q.trim()}%`))!);
   const [rows, themes] = await Promise.all([
     db.select().from(products).where(where.length ? and(...where) : undefined).orderBy(asc(products.sort), asc(products.id)),
     db.select({ slug: collections.slug, title: collections.title, rule: collections.rule }).from(collections),
