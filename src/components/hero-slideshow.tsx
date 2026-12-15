@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmt } from "@/i18n/config";
 import type { Art } from "@/lib/catalog";
+import { HERO_SIZES } from "@/lib/images";
 import { Icon } from "./icons";
 import { useI18n } from "./i18n-provider";
 import { Media } from "./media";
@@ -50,7 +51,7 @@ export function HeroSlideshow({ slides }: { slides: Slide[] }) {
             inert={i !== index}
             style={s.focus ? ({ "--hero-x": s.focus } as React.CSSProperties) : undefined}
           >
-            <Media slot="hero" src={s.image} art={s.art} alt="" id={`hero-${i}`} fill priority={i === 0} className="hero-media" />
+            <Media slot="hero" src={s.image} art={s.art} alt="" id={`hero-${i}`} fill priority={i === 0} sizes={HERO_SIZES} className="hero-media" />
             <div className="hero-shade" />
             <div className="hero-copy">
               <p className="hero-eyebrow">{s.eyebrow}</p>

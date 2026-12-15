@@ -24,3 +24,20 @@ export const SLOTS = {
 } as const;
 
 export type Slot = keyof typeof SLOTS;
+
+/**
+ * The `sizes` of an image in a Carousel item: as wide as the item is at each
+ * breakpoint (globals.css sets --per to 3.3, 2.4 and 1.6 items per screen),
+ * so tablets and phones don't get a photo smaller than it's shown.
+ */
+export function carouselSizes(per: number) {
+  const vw = (n: number) => `${Math.ceil(100 / n)}vw`;
+  return `(max-width: 760px) ${vw(1.6)}, (max-width: 990px) ${vw(2.4)}, (max-width: 1100px) ${vw(3.3)}, ${vw(per)}`;
+}
+
+/**
+ * The `sizes` of a full-screen slideshow photo. It covers the slide, so on
+ * screens narrower than 16:9 it's shown wider than the screen: 16/9 of the
+ * slide's height (86svh on portrait tablets and phones, full height otherwise).
+ */
+export const HERO_SIZES = "(orientation: portrait) and (max-width: 1100px) 153vh, (max-aspect-ratio: 16/9) 178vh, 100vw";

@@ -995,6 +995,12 @@ body:has(.home-no-hero) .header-overlay {
   height: 74%;
 }
 
+/* Any screen narrower than the 16:9 photo crops its sides; --hero-x keeps the
+   watch in view (product banners put it on the right). */
+.hero .media-img {
+  object-position: var(--hero-x, 50%) 50%;
+}
+
 .hero-shade {
   position: absolute;
   inset: 0;
@@ -1088,10 +1094,6 @@ body:has(.home-no-hero) .header-overlay {
   .hero {
     height: 86svh;
     min-height: 520px;
-  }
-
-  .hero .media-img {
-    object-position: var(--hero-x, 50%) 50%;
   }
 
   .hero-shade {
@@ -1515,18 +1517,26 @@ body:has(.home-no-hero) .header-overlay {
   min-height: clamp(420px, 42vw, 808px);
 }
 
+/* Two halves of the same size: the product photo and the scene both fill theirs,
+   so their edges line up; name and price sit over the top of the product photo. */
 .featured-product {
-  display: flex;
-  flex-direction: column;
-  background: #fff;
+  position: relative;
+  overflow: hidden;
+  background: #f9f9f9;
   text-decoration: none;
 }
 
 .featured-top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 24px clamp(24px, 5vw, 100px) 0;
+  padding: 24px clamp(24px, 4vw, 64px) 48px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.92) 45%, rgb(255 255 255 / 0));
 }
 
 .featured-top strong {
@@ -1541,15 +1551,15 @@ body:has(.home-no-hero) .header-overlay {
 }
 
 .featured-shot {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  padding: 16px clamp(24px, 5vw, 100px) 24px;
+  position: absolute;
+  inset: 0;
 }
 
 .featured-shot .media {
-  max-width: 696px;
-  background: #fff;
+  width: 100%;
+  height: 100%;
+  /* Media sets the square shape inline; here the half decides it. */
+  aspect-ratio: auto !important;
 }
 
 .featured-scene {
@@ -4118,7 +4128,12 @@ body:has(.home-no-hero) .header-overlay {
   }
 
   .featured-top {
-    padding: 20px var(--pad) 0;
+    padding: 16px var(--pad) 40px;
+  }
+
+  /* One column on phones: the product photo square, the scene below it. */
+  .featured-product {
+    aspect-ratio: 1;
   }
 
   .statement-panel {

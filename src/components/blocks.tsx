@@ -25,6 +25,9 @@ export interface MosaicTile {
   hidden?: boolean;
 }
 
+// How much of the page each tile size spans, for its image's `sizes`.
+const WIDTH: Record<string, string> = { q: "25vw", h: "50vw", tq: "75vw" };
+
 /** Three rows of image tiles: ¼ ½ ¼, ¾ ¼, ½ ½. */
 export function Mosaic({ tiles }: { tiles: MosaicTile[] }) {
   const spans = ["q", "h", "q", "tq", "q", "h", "h"];
@@ -35,7 +38,7 @@ export function Mosaic({ tiles }: { tiles: MosaicTile[] }) {
         .slice(0, 7)
         .map((tile, i) => (
           <Link key={tile.href + i} href={tile.href} className={`mosaic-tile mosaic-${spans[i]}`}>
-            <Media slot="mosaic" src={tile.image} art={tile.art} alt="" id={`mosaic-${i}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
+            <Media slot="mosaic" src={tile.image} art={tile.art} alt="" id={`mosaic-${i}`} fill sizes={`(max-width: 760px) 100vw, ${WIDTH[spans[i]!]}`} />
             <span className="mosaic-label">{tile.label}</span>
           </Link>
         ))}

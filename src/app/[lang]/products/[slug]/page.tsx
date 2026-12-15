@@ -14,6 +14,7 @@ import { getDict } from "@/i18n/get";
 import { isSoldOut, type Art } from "@/lib/catalog";
 import { getCatalog, getStoreSettings } from "@/lib/catalog-server";
 import { buildDaysText } from "@/lib/store";
+import { carouselSizes } from "@/lib/images";
 import { mosaicTiles } from "@/lib/mosaic";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -157,7 +158,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
         <Carousel per={4} label={pt.related.title} className="page-pad-left">
           {catalog.relatedTo(product).map((p) => (
-            <ProductCard key={p.slug} product={p} sizes="(max-width: 760px) 70vw, 25vw" />
+            <ProductCard key={p.slug} product={p} sizes={carouselSizes(4)} />
           ))}
         </Carousel>
       </section>

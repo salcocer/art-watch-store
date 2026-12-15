@@ -10,6 +10,7 @@ import { getDict } from "@/i18n/get";
 import { money, type Art } from "@/lib/catalog";
 import { getCatalog, getHomepage, getHomeSections } from "@/lib/catalog-server";
 import type { HomeSections } from "@/lib/home-sections";
+import { carouselSizes } from "@/lib/images";
 import { mosaicTiles } from "@/lib/mosaic";
 import { shownThemes } from "@/lib/nav";
 
@@ -77,7 +78,7 @@ export default async function Home() {
               if (!c) return null;
               return (
                 <Link key={slug} href={p(`/collections/${slug}`)} className="cat-tile">
-                  <Media slot="tile" src={c.banner} art={c.art} alt="" id={`cat-${slug}`} sizes="(max-width: 760px) 70vw, 23vw" />
+                  <Media slot="tile" src={c.banner} art={c.art} alt="" id={`cat-${slug}`} sizes={carouselSizes(4.4)} />
                   <span className="cat-label">
                     <strong>{c.title[lang]}</strong>
                     <span>{slug === "all" ? s.collections.allSub[lang] : c.description[lang]}</span>
@@ -130,7 +131,7 @@ export default async function Home() {
           <Carousel per={4.4} label={s.favorites.title[lang]} className="page-pad-left">
             {home.favorites.flatMap((slug) => {
               const product = catalog.find(slug);
-              return product ? [<ProductCard key={slug} product={product} sizes="(max-width: 760px) 70vw, 23vw" />] : [];
+              return product ? [<ProductCard key={slug} product={product} sizes={carouselSizes(4.4)} />] : [];
             })}
           </Carousel>
         </section>
@@ -145,7 +146,7 @@ export default async function Home() {
               <span className="featured-price">{money(featured.price, lang)}</span>
             </div>
             <div className="featured-shot">
-              <ProductThumb product={featured} id="featured" sizes="(max-width: 760px) 90vw, 40vw" alt={featured.name} />
+              <ProductThumb product={featured} id="featured" sizes="(max-width: 760px) 100vw, 55vw" alt={featured.name} />
             </div>
           </Link>
           <div className="featured-scene">
