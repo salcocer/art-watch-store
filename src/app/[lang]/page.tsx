@@ -43,6 +43,8 @@ export default async function Home() {
     href: p(`/products/${x.slug}`),
     image: x.heroPhoto ?? x.photos?.[0],
     art: x.art,
+    // Product banners put the watch on the right: keep it in view when a portrait screen crops them.
+    focus: x.heroPhoto ? "94%" : undefined,
   }));
   const slides = productSlides.length ? productSlides : home.hero.map((s, i) => {
     const product = s.product ? catalog.find(s.product) : undefined;

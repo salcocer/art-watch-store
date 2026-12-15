@@ -15,6 +15,8 @@ export interface Slide {
   href: string;
   art: Art;
   image?: string;
+  /** Horizontal crop (CSS object-position x) on portrait screens, which show only a slice of the wide photo. */
+  focus?: string;
 }
 
 const INTERVAL = 6000;
@@ -46,6 +48,7 @@ export function HeroSlideshow({ slides }: { slides: Slide[] }) {
             aria-label={fmt(ui.slideshow.slide, { n: i + 1, total: slides.length })}
             aria-hidden={i !== index}
             inert={i !== index}
+            style={s.focus ? ({ "--hero-x": s.focus } as React.CSSProperties) : undefined}
           >
             <Media slot="hero" src={s.image} art={s.art} alt="" id={`hero-${i}`} fill priority={i === 0} className="hero-media" />
             <div className="hero-shade" />

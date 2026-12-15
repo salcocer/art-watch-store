@@ -1067,6 +1067,23 @@ button {
   background: var(--cream);
 }
 
+/* Phones and tablets held upright: the wide photos are cropped to their subject,
+   and the slide leaves a peek of the page below. */
+@media (orientation: portrait) and (max-width: 1100px) {
+  .hero {
+    height: 86svh;
+    min-height: 520px;
+  }
+
+  .hero .media-img {
+    object-position: var(--hero-x, 50%) 50%;
+  }
+
+  .hero-shade {
+    background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent 55%), linear-gradient(to bottom, rgb(0 0 0 / 0.3), transparent 18%);
+  }
+}
+
 /* Section titles */
 .section-block {
   padding: 32px 0 40px;
@@ -3795,14 +3812,46 @@ button {
     grid-template-columns: repeat(3, 1fr);
   }
 
-  .footer-brand {
+  .footer-brand,
+  .footer-grid > div:last-child {
     grid-column: 1 / -1;
+  }
+
+  .newsletter {
+    max-width: 420px;
   }
 }
 
 @media (max-width: 1100px) {
   .product-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  .carousel {
+    --per: 3.3 !important;
+  }
+
+  .card3-body {
+    padding: 18px 16px 22px;
+  }
+
+  .card3-body h3 {
+    font-size: 21px;
+  }
+
+  .card3-body p {
+    font-size: 15px;
+  }
+
+  /* The buy box column is narrow on tablets. */
+  .feature-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .buy-row .btn {
+    padding: 0 14px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 
   .nav ul {
@@ -3840,6 +3889,10 @@ button {
   .drawer .logo {
     position: static;
     transform: none;
+  }
+
+  .carousel {
+    --per: 2.4 !important;
   }
 
   .pdp {
@@ -3921,6 +3974,22 @@ button {
   }
 }
 
+/* Tablet upright: photos beside the buy box, not a screen-high photo above it. */
+@media (min-width: 761px) and (max-width: 990px) {
+  .pdp {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .pdp-gallery {
+    position: sticky;
+    top: 0;
+  }
+
+  .pdp-info {
+    padding: 24px var(--pad) 32px 24px;
+  }
+}
+
 @media (max-width: 760px) {
   body {
     font-size: 15px;
@@ -3955,6 +4024,54 @@ button {
 
   .banner {
     height: 460px;
+  }
+
+  /* Keep the drawn watch clear of the title. */
+  .banner .media-art {
+    height: 50%;
+    transform: rotate(-14deg) translateY(-42%);
+  }
+
+  .banner .media-plinth {
+    bottom: 52%;
+  }
+
+  .banner-copy h2 {
+    font-size: 28px;
+  }
+
+  /* Feature cards as rows: photo on the left, text on the right. */
+  .card3 {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+  }
+
+  .card3 .media {
+    height: 100%;
+    min-height: 168px;
+    aspect-ratio: auto !important;
+  }
+
+  .card3-body {
+    justify-content: center;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 20px 16px;
+    text-align: left;
+  }
+
+  .card3-body h3 {
+    font-size: 20px;
+  }
+
+  .card3-body p {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+
+  .card3-body .btn {
+    padding: 10px 14px;
+    font-size: 13px;
   }
 
   .cards3,
@@ -4008,18 +4125,43 @@ button {
     transform: none;
   }
 
+  /* Two columns: a wide tile, then two side by side, and again (1, 2+3, 4, 5+6, 7). */
   .mosaic {
     grid-template-columns: 1fr 1fr;
     grid-auto-rows: 150px;
   }
 
-  .mosaic-h,
-  .mosaic-tq {
+  .mosaic-tile {
+    grid-column: span 1;
+  }
+
+  .mosaic-tile:nth-child(3n + 1) {
     grid-column: span 2;
+  }
+
+  .mosaic-label {
+    font-size: 14px;
   }
 
   .trust {
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .trust li {
+    padding: 18px 10px 20px;
+  }
+
+  .trust h3 {
+    font-size: 16px;
+  }
+
+  .trust p {
+    font-size: 13px;
+  }
+
+  .footer-tagline {
+    font-size: 24px;
   }
 
   .footer-grid {
@@ -4028,6 +4170,14 @@ button {
 
   .footer-grid > div:last-child {
     grid-column: 1 / -1;
+  }
+
+  .newsletter {
+    max-width: none;
+  }
+
+  .buy-row .qty button {
+    width: 36px;
   }
 
   .footer-base {
