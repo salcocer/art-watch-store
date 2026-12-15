@@ -5,6 +5,14 @@ import { getDb } from "@/db";
 import { collections, products, settings } from "@/db/schema";
 import { catalogFrom, type Art, type Badge, type CatalogData, type Product } from "./catalog";
 import { HOMEPAGE, STORE, type HomepageSettings, type StoreSettings } from "./store";
+import { defaultHomeSections, mergeHomeSections, type HomeSections, type SectionKey } from "./home-sections";
+import type { Locale } from "@/i18n/config";
+import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
+import { withOverrides } from "@/i18n/overrides";
+import { getOverrides } from "./content-server";
+
+export const HOME_SECTIONS_KEY = "home-sections";
 
 // The published catalog and store settings, cached until the admin panel saves
 // a change (which calls updateTag/revalidateTag with these tags).
@@ -109,4 +117,30 @@ const loadHomepage = unstable_cache(
 /** Hero slides, featured product and favorites, from Marketing → Homepage. */
 export async function getHomepage() {
   return loadHomepage();
+}
+
+const loadSavedSections = unstable_cache(
+  async (): Promise<Partial<Record<SectionKey, unknown>>> => {
+    const db = await getDb();
+    const [row] = await db.select().from(settings).where(eq(settings.key, HOME_SECTIONS_KEY));
+    return (row?.value as Partial<Record<SectionKey, unknown>>) ?? {};
+  },
+  ["settings-home-sections-v1" + DEV_RUN],
+  { tags: [SETTINGS_TAG] },
+);
+
+/** The sections someone saved in Marketing → Portada, as stored. */
+export async function getSavedHomeSections() {
+  return loadSavedSections();
+}
+
+/** A language's text with the edits from Contenido → Textos. */
+async function editedDictFor(lang: Locale) {
+  return withOverrides(lang === "es" ? es : en, await getOverrides(lang));
+}
+
+/** Each home page section: visible or not, its texts, links and photos. */
+export async function getHomeSections(): Promise<HomeSections> {
+  const [es, en, saved] = await Promise.all([editedDictFor("es"), editedDictFor("en"), loadSavedSections()]);
+  return mergeHomeSections(defaultHomeSections(es, en), saved);
 }

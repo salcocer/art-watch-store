@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
@@ -25,7 +26,9 @@ export default async function TextsPage({ searchParams }: { searchParams: Promis
   const rows = await db.select().from(translations);
   const over = (l: string, k: string) => rows.find((r) => r.locale === l && r.key === k)?.value;
   const term = q.trim().toLowerCase();
+  // The home page's texts are edited section by section in Marketing → Portada.
   const keys = Object.keys(base.es).filter((k) => {
+    if (k.startsWith("home.")) return false;
     const esV = over("es", k) ?? base.es[k]!;
     const enV = over("en", k) ?? base.en[k] ?? "";
     if (filter === "edited" && !over("es", k) && !over("en", k)) return false;
@@ -38,6 +41,9 @@ export default async function TextsPage({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Contenido" sub="Cualquier texto de la web. Busca la frase que quieras cambiar; «Restaurar» vuelve al texto original." />
       <ContentTabs current="texts" />
+      <p className="a-small a-muted" style={{ marginBottom: 10 }}>
+        Los textos de la portada están en <Link href="/admin/marketing/homepage">Marketing → Portada</Link>, sección a sección.
+      </p>
       <form className="a-filters">
         <input name="q" defaultValue={q} placeholder="Busca una frase o una clave" />
         <select name="filter" defaultValue={filter}>

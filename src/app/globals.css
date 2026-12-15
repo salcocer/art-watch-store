@@ -406,6 +406,16 @@ button {
   color: var(--cream);
 }
 
+/* Home page with the slideshow hidden: nothing to float over, so a normal header. */
+body:has(.home-no-hero) .header-home {
+  position: relative;
+}
+
+body:has(.home-no-hero) .header-overlay {
+  background: #fff;
+  color: var(--ink);
+}
+
 .header-bar {
   display: flex;
   align-items: center;
@@ -460,6 +470,11 @@ button {
 .nav-link:hover::after,
 .nav-link.is-open::after {
   transform: scaleX(1);
+}
+
+/* The sliding underline belongs to items that open a menu; plain links just underline. */
+.nav-link:not(.has-menu)::after {
+  transition: none;
 }
 
 .nav-gift {
@@ -1276,7 +1291,8 @@ button {
 /* Three feature cards */
 .cards3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* --cols: how many cards the home page shows (Admin → Marketing → Portada). */
+  grid-template-columns: repeat(var(--cols, 3), 1fr);
   gap: 8px;
   margin-top: 8px;
 }

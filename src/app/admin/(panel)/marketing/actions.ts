@@ -8,7 +8,8 @@ import { settings, subscribers } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { requirePermission } from "@/lib/admin/dal";
 import { isOurUpload } from "@/lib/admin/storage";
-import { getHomepage, SETTINGS_TAG } from "@/lib/catalog-server";
+import { getHomepage, getHomeSections, HOME_SECTIONS_KEY, SETTINGS_TAG } from "@/lib/catalog-server";
+import { SECTIONS, type HomeItem, type HomeSections, type SectionKey } from "@/lib/home-sections";
 import type { HomepageSettings } from "@/lib/store";
 import { getStripe } from "@/lib/stripe";
 
@@ -72,21 +73,139 @@ async function saveHome(value: HomepageSettings, actorId: number) {
   revalidatePath("/admin/marketing/homepage");
 }
 
-export async function saveHomepage(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const admin = await requirePermission("marketing");
-  const current = await getHomepage();
-  const hero = current.hero.map((h, i) => ({
-    eyebrow: { es: t(form, `h${i}_eyebrow_es`), en: t(form, `h${i}_eyebrow_en`) },
-    title: { es: t(form, `h${i}_title_es`), en: t(form, `h${i}_title_en`) },
-    cta: { es: t(form, `h${i}_cta_es`), en: t(form, `h${i}_cta_en`) },
+const L = (f: FormData, k: string) => ({ es: t(f, `${k}_es`), en: t(f, `${k}_en`) || t(f, `${k}_es`) });
+
+/** The slides' texts and links, from the fields h0_title_es, h0_href… */
+function heroFromForm(form: FormData, current: HomepageSettings["hero"]) {
+  return current.map((h, i) => ({
+    eyebrow: L(form, `h${i}_eyebrow`),
+    title: L(form, `h${i}_title`),
+    cta: L(form, `h${i}_cta`),
     href: t(form, `h${i}_href`) || "/",
     product: t(form, `h${i}_product`) || undefined,
     image: h.image,
   }));
-  if (hero.some((h) => !h.title.es || !h.href.startsWith("/"))) return { error: "Cada diapositiva necesita un título y un enlace que empiece por /." };
-  await saveHome({ hero, featured: t(form, "featured") || current.featured, favorites: form.getAll("favorites").map(String) }, admin.id);
-  await audit(admin.id, "homepage.update");
-  return { ok: "Portada actualizada." };
+}
+
+/** Sections as stored (only the ones someone saved), read fresh rather than from the cache. */
+async function savedSections(): Promise<Record<string, unknown>> {
+  const db = await getDb();
+  const [row] = await db.select().from(settings).where(eq(settings.key, HOME_SECTIONS_KEY));
+  return (row?.value as Record<string, unknown>) ?? {};
+}
+
+async function storeSection<K extends SectionKey>(key: K, value: HomeSections[K], actorId: number) {
+  const next = { ...(await savedSections()), [key]: value };
+  const db = await getDb();
+  await db
+    .insert(settings)
+    .values({ key: HOME_SECTIONS_KEY, value: next, updatedBy: actorId })
+    .onConflictDoUpdate({ target: settings.key, set: { value: next, updatedAt: new Date(), updatedBy: actorId } });
+  revalidateTag(SETTINGS_TAG, { expire: 0 });
+  revalidatePath("/admin/marketing/homepage");
+}
+
+/** Saves one home page section from its form in Marketing → Portada. */
+export async function saveHomeSection(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("marketing");
+  const key = t(form, "section") as SectionKey;
+  if (!SECTIONS.some((x) => x.key === key)) return { error: "Sección desconocida." };
+  const [sections, home] = await Promise.all([getHomeSections(), getHomepage()]);
+  const visible = form.get("visible") === "on";
+  const bad: string[] = [];
+  const href = (k: string) => {
+    const v = t(form, k) || "/";
+    if (!v.startsWith("/") || v.startsWith("//")) bad.push(v);
+    return v;
+  };
+  const items = (list: HomeItem[]) =>
+    list.map((item, i) => ({
+      visible: form.get(`i${i}_visible`) === "on",
+      title: L(form, `i${i}_title`),
+      text: L(form, `i${i}_text`),
+      cta: L(form, `i${i}_cta`),
+      href: href(`i${i}_href`),
+      image: item.image,
+    }));
+
+  let homepage: HomepageSettings | undefined;
+  switch (key) {
+    case "hero": {
+      if (form.has("h0_title_es")) {
+        const hero = heroFromForm(form, home.hero);
+        if (hero.some((h) => !h.title.es || !h.href.startsWith("/") || h.href.startsWith("//")))
+          return { error: "Cada diapositiva necesita un título y un enlace que empiece por /." };
+        homepage = { ...home, hero };
+      }
+      await storeSection("hero", { visible }, admin.id);
+      break;
+    }
+    case "collections":
+      await storeSection("collections", { visible, title: L(form, "title"), sub: L(form, "sub"), allSub: L(form, "allSub") }, admin.id);
+      break;
+    case "forHer": {
+      const value = { visible, title: L(form, "title"), sub: L(form, "sub"), cta: L(form, "cta"), href: href("href"), image: sections.forHer.image };
+      if (!bad.length) await storeSection("forHer", value, admin.id);
+      break;
+    }
+    case "cards":
+    case "splits": {
+      const value = { visible, items: items(sections[key].items) };
+      if (!bad.length) await storeSection(key, value, admin.id);
+      break;
+    }
+    case "favorites":
+      homepage = { ...home, favorites: form.getAll("favorites").map(String) };
+      await storeSection("favorites", { visible, title: L(form, "title"), sub: L(form, "sub") }, admin.id);
+      break;
+    case "featured":
+      homepage = { ...home, featured: t(form, "featured") || home.featured };
+      await storeSection("featured", { visible, tag: L(form, "tag"), image: sections.featured.image }, admin.id);
+      break;
+    case "statement": {
+      const cur = sections.statement;
+      const value = {
+        visible,
+        kicker: L(form, "kicker"),
+        lines: cur.lines.map((_, i) => L(form, `line${i}`)),
+        text: L(form, "text"),
+        cta: L(form, "cta"),
+        href: href("href"),
+        image: cur.image,
+      };
+      if (!bad.length) await storeSection("statement", value, admin.id);
+      break;
+    }
+    case "mosaic": {
+      const tiles = sections.mosaic.tiles.map((tile, i) => ({ label: L(form, `t${i}_label`), href: href(`t${i}_href`), image: tile.image }));
+      if (!bad.length) await storeSection("mosaic", { visible, title: L(form, "title"), sub: L(form, "sub"), tiles }, admin.id);
+      break;
+    }
+    case "trust":
+      await storeSection("trust", { visible }, admin.id);
+      break;
+  }
+  if (bad.length) return { error: `Los enlaces tienen que empezar por / (una página de esta web): revisa «${bad[0]}».` };
+  if (homepage) await saveHome(homepage, admin.id);
+  await audit(admin.id, "homepage.section", { type: "home-section", id: key });
+  return { ok: visible ? "Sección guardada." : "Sección guardada. Está oculta en la web." };
+}
+
+/** Sets or removes a section's photo. `path` is the section, or section.index for a card, block or tile. */
+export async function setHomeSectionImage(form: FormData) {
+  const admin = await requirePermission("marketing");
+  const url = t(form, "url");
+  if (url && !isOurUpload(url)) throw new Error("Unknown file");
+  const [key, index] = t(form, "path").split(".") as [SectionKey, string | undefined];
+  const sections = await getHomeSections();
+  const image = url || undefined;
+  const at = Number(index);
+  const swap = <T extends { image?: string }>(list: T[]) => list.map((x, i) => (i === at ? { ...x, image } : x));
+  if (key === "forHer" || key === "featured" || key === "statement") await storeSection(key, { ...sections[key], image }, admin.id);
+  else if (key === "cards" || key === "splits") await storeSection(key, { ...sections[key], items: swap(sections[key].items) }, admin.id);
+  else if (key === "mosaic") await storeSection(key, { ...sections.mosaic, tiles: swap(sections.mosaic.tiles) }, admin.id);
+  else throw new Error("Unknown section");
+  await audit(admin.id, "homepage.image", { type: "home-section", id: t(form, "path") });
 }
 
 export async function setHeroImage(form: FormData) {

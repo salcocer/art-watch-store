@@ -84,7 +84,7 @@ export function Header({ nav }: { nav: NavItem[] }) {
               <li key={item.key} onMouseEnter={() => enter(item.tiles ? item.key : null)} onFocus={() => enter(item.tiles ? item.key : null)}>
                 <Link
                   href={item.href}
-                  className={`nav-link${item.highlight ? " nav-gift" : ""}${open === item.key ? " is-open" : ""}`}
+                  className={`nav-link${item.tiles ? " has-menu" : ""}${item.highlight ? " nav-gift" : ""}${open === item.key ? " is-open" : ""}`}
                   aria-current={pathname === item.href ? "page" : undefined}
                   aria-haspopup={item.tiles ? "true" : undefined}
                   aria-expanded={item.tiles ? open === item.key : undefined}
@@ -114,7 +114,7 @@ export function Header({ nav }: { nav: NavItem[] }) {
         </div>
       </div>
 
-      {active?.tiles && (
+      {active?.tiles?.length ? (
         <div className="mega" onMouseEnter={() => enter(active.key)}>
           <div className={`mega-inner${active.grid ? " mega-grid" : ""}`}>
             {active.tiles.map((tile, i) => (
@@ -132,7 +132,7 @@ export function Header({ nav }: { nav: NavItem[] }) {
             ))}
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className={`drawer-root drawer-left${drawer ? " is-open" : ""}`} aria-hidden={!drawer}>
         <div className="drawer-scrim" onClick={() => setDrawer(false)} />

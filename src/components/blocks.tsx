@@ -21,6 +21,8 @@ export interface MosaicTile {
   href: string;
   art: Art;
   image?: string;
+  /** Left out (its collection is hidden or gone). */
+  hidden?: boolean;
 }
 
 /** Three rows of image tiles: ¼ ½ ¼, ¾ ¼, ½ ½. */
@@ -28,12 +30,15 @@ export function Mosaic({ tiles }: { tiles: MosaicTile[] }) {
   const spans = ["q", "h", "q", "tq", "q", "h", "h"];
   return (
     <div className="mosaic">
-      {tiles.slice(0, 7).map((tile, i) => (
-        <Link key={tile.href + i} href={tile.href} className={`mosaic-tile mosaic-${spans[i]}`}>
-          <Media slot="mosaic" src={tile.image} art={tile.art} alt="" id={`mosaic-${i}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
-          <span className="mosaic-label">{tile.label}</span>
-        </Link>
-      ))}
+      {tiles
+        .filter((tile) => !tile.hidden)
+        .slice(0, 7)
+        .map((tile, i) => (
+          <Link key={tile.href + i} href={tile.href} className={`mosaic-tile mosaic-${spans[i]}`}>
+            <Media slot="mosaic" src={tile.image} art={tile.art} alt="" id={`mosaic-${i}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
+            <span className="mosaic-label">{tile.label}</span>
+          </Link>
+        ))}
     </div>
   );
 }

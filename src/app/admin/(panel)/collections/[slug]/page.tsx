@@ -3,20 +3,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/action-form";
-import { Card, PageHead } from "@/components/admin/ui";
+import { Card, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import { collections, products } from "@/db/schema";
 import { requirePermission } from "@/lib/admin/dal";
-import { saveCollection } from "../actions";
+import { LINKED_COLLECTIONS } from "@/lib/nav";
+import { deleteCollection, duplicateCollection, saveCollection } from "../actions";
 import { BannerEditor } from "./banner";
 
 export const metadata: Metadata = { title: "Colección" };
 
 const PATTERNS = ["speedlines", "sakura", "mecha", "kawaii", "enso", "waves", "cosmos"];
 
-export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function CollectionPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string }> }) {
   await requirePermission("products");
   const { slug } = await params;
+  const { saved } = await searchParams;
   const db = await getDb();
   const isNew = slug === "new";
   const [c] = isNew ? [undefined] : await db.select().from(collections).where(eq(collections.slug, slug));
@@ -25,10 +27,26 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const r = c?.rule;
   const value = r && "value" in r ? r.value : "";
   const picked = r?.type === "manual" ? r.slugs : [];
+  const linked = c ? LINKED_COLLECTIONS[c.slug] : undefined;
+  const assigned = c && r?.type === "theme" ? (await db.select({ id: products.id }).from(products).where(eq(products.theme, c.slug))).length : 0;
 
   return (
     <>
-      <PageHead title={c ? c.title.es : "Nueva colección"} sub={c && <Link href={`/collections/${c.slug}`}>Ver en la tienda ↗</Link>} />
+      <PageHead title={c ? c.title.es : "Nueva colección"} sub={c && !c.hidden && <Link href={`/collections/${c.slug}`}>Ver en la tienda ↗</Link>}>
+        {c && (
+          <form action={duplicateCollection}>
+            <input type="hidden" name="slug" value={c.slug} />
+            <button className="a-btn">Duplicar</button>
+          </form>
+        )}
+      </PageHead>
+      {saved && <Notice tone="ok">Colección guardada con su nueva dirección.</Notice>}
+      {c?.hidden && (
+        <Notice>
+          Esta colección está oculta: no sale en la tienda y su página no existe para los clientes.
+          {linked ? ` Ojo: la web la enlaza desde ${linked}, y esos enlaces llevan ahora a «página no encontrada».` : ""}
+        </Notice>
+      )}
       <div className="a-grid a-grid-side">
         <ActionForm action={saveCollection} submit="Guardar colección">
           {c && <input type="hidden" name="id" value={c.id} />}
@@ -46,7 +64,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
               </div>
               <label className="a-field">
                 <span>Dirección (slug)</span>
-                <input name="slug" defaultValue={c?.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+                <input name="slug" defaultValue={c?.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" readOnly={Boolean(linked)} />
+                {linked && <span className="a-small a-muted">No se puede cambiar: la web la enlaza desde {linked}.</span>}
               </label>
               <label className="a-field">
                 <span>Descripción (español)</span>
@@ -56,9 +75,11 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
                 <span>Descripción (inglés)</span>
                 <input name="description_en" defaultValue={c?.description.en} />
               </label>
-              <label className="a-check">
-                <input type="checkbox" name="hidden" defaultChecked={c?.hidden} /> Ocultar en la tienda
-              </label>
+              {c?.slug !== "all" && (
+                <label className="a-check">
+                  <input type="checkbox" name="hidden" defaultChecked={c?.hidden} /> Ocultar en la tienda
+                </label>
+              )}
             </div>
           </Card>
           <Card title="Qué productos incluye">
@@ -105,9 +126,29 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
           </Card>
         </ActionForm>
         {c && (
-          <Card title="Imagen">
-            <BannerEditor slug={c.slug} banner={c.banner} />
-          </Card>
+          <div className="a-stack">
+            <Card title="Imagen">
+              <BannerEditor slug={c.slug} banner={c.banner} />
+            </Card>
+            <Card title="Eliminar colección">
+              {linked ? (
+                <p className="a-small a-muted">No se puede eliminar: la web la enlaza desde {linked}. Si no la quieres en la tienda, ocúltala.</p>
+              ) : (
+                <ActionForm action={deleteCollection} submit="Eliminar colección" buttonClass="a-btn a-btn-danger">
+                  <input type="hidden" name="slug" value={c.slug} />
+                  <p className="a-small a-muted">
+                    Se borra para siempre; su dirección dejará de existir.
+                    {assigned > 0 &&
+                      ` ${assigned === 1 ? "El producto que tiene asignado sigue" : `Los ${assigned} productos que tiene asignados siguen`} en la tienda, sin colección temática.`}{" "}
+                    Si solo quieres quitarla de la tienda, ocúltala.
+                  </p>
+                  <label className="a-check">
+                    <input type="checkbox" name="confirm" /> Sí, eliminar «{c.title.es}»
+                  </label>
+                </ActionForm>
+              )}
+            </Card>
+          </div>
         )}
       </div>
     </>

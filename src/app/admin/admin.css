@@ -1007,3 +1007,36 @@ textarea:focus {
     grid-template-columns: 110px minmax(0, 1fr);
   }
 }
+
+/* Marketing → Portada: one collapsible card per home page section. */
+.a-section > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.a-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.a-section > summary::before {
+  content: "▸";
+  color: var(--a-muted, #888);
+  transition: transform 0.15s;
+}
+
+.a-section[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.a-section > summary .a-muted {
+  flex-basis: 100%;
+  padding-left: 18px;
+}
+
+.a-section-body {
+  margin-top: 16px;
+}

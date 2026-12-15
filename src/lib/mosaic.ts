@@ -8,7 +8,8 @@ export function mosaicTiles(catalog: Catalog, t: Dict, lang: Locale): MosaicTile
   const m = t.mosaic;
   const c = (slug: string, label: string): MosaicTile => {
     const col = catalog.collection(slug);
-    return { label, href: localePath(lang, `/collections/${slug}`), art: col?.art ?? catalog.products[0]!.art, image: col?.banner };
+    // A hidden or deleted collection has no page: its tile is left out rather than lead nowhere.
+    return { label, href: localePath(lang, `/collections/${slug}`), art: col?.art ?? catalog.products[0]!.art, image: col?.banner, hidden: !col };
   };
   return [
     c("all", m.all),

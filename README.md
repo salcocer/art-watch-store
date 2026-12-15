@@ -205,7 +205,7 @@ Every page exists in Spanish (no prefix) and English (`/en/…`).
 
 ### Languages
 
-`src/proxy.ts` maps addresses onto `src/app/[lang]/`: `/en/…` is served as English, `/es/…` redirects (308) to the address without `/es`, and everything else is rewritten internally to Spanish. It skips `/api`, Next's own files and anything with a file extension. For `/admin` it sends visitors without a session cookie to sign-in and adds `X-Robots-Tag: noindex`. Interface text comes from `src/i18n/es.ts` and `en.ts`; the team can override any text in Admin → Contenido → Textos.
+`src/proxy.ts` maps addresses onto `src/app/[lang]/`: `/en/…` is served as English, `/es/…` redirects (308) to the address without `/es`, and everything else is rewritten internally to Spanish. It skips `/api`, Next's own files and anything with a file extension. For `/admin` it sends visitors without a session cookie to sign-in and adds `X-Robots-Tag: noindex`. Interface text comes from `src/i18n/es.ts` and `en.ts`; the team can override any text in Admin → Contenido → Textos, except the home page's, which are edited section by section in Marketing → Portada.
 
 ### Rendering and caching
 
@@ -424,6 +424,8 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Clientes | `/admin/customers` | Everyone who bought or wrote; data export |
 | Devoluciones | `/admin/returns` | Returns and refunds |
 | Marketing | `/admin/marketing` | Discount codes (created in Stripe), sales, homepage, newsletter list (CSV), abandoned checkouts |
+
+**The home page** (Marketing → Portada) is ten sections, listed in `src/lib/home-sections.ts`: slideshow, collections carousel, For Her banner, three cards, photo-and-text blocks, favorites, featured watch, statement, mosaic and the trust bar. Each can be hidden, and its texts (Spanish and English), links and photo changed; cards and blocks can be hidden one by one. Saved sections are kept in the `home-sections` settings row; sections nobody has saved follow `src/i18n/es.ts` and `en.ts`. Hiding the slideshow gives the home page a normal white header.
 | Contenido | `/admin/content` | Blog, policy pages (every save keeps the previous version), any text on the site |
 | Analítica | `/admin/analytics` | Visits by source, product views, carts, checkouts, sales |
 | Finanzas | `/admin/finance` | Monthly totals, VAT by country, the €10,000 EU threshold, CSVs for the accountant |

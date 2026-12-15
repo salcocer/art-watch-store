@@ -103,6 +103,98 @@ test("makes a mockup in the browser and adds it as a photo", async () => {
   await expect(page.locator(".a-photo img")).toHaveCount(before + 1);
 });
 
+test("edits, photographs and hides home page sections", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  await page.goto("/admin/marketing/homepage");
+  const section = (name: string) => page.locator("details.a-section").filter({ hasText: name });
+  const save = async (name: string, message: RegExp) => {
+    await section(name).getByRole("button", { name: "Guardar sección" }).click();
+    await expect(section(name).getByText(message)).toBeVisible();
+  };
+
+  // New texts show on the shop.
+  const banner = section("Banner «Para ella»");
+  await banner.locator("summary").click();
+  await banner.locator('input[name="title_es"]').fill("Banner de prueba");
+  await save("Banner «Para ella»", /^Sección guardada\.$/);
+  const shop = await context.newPage();
+  await shop.goto("/");
+  await expect(shop.getByRole("heading", { name: "Banner de prueba" })).toBeVisible();
+
+  // A photo uploaded in the section replaces the drawn watch.
+  const uploaded = page.waitForResponse((r) => r.url().endsWith("/api/admin/upload"));
+  await banner.locator('input[type="file"]').setInputFiles("public/images/products/sora/ilustracion.jpg");
+  const response = await uploaded;
+  expect(response.status(), await response.text()).toBe(200);
+  const { url } = (await response.json()) as { url: string };
+  await expect(banner.locator(`img[src="${url}"]`)).toBeVisible();
+  await shop.reload();
+  await expect(shop.locator(`.banner img[src="${url}"], .banner img[src*="${encodeURIComponent(url)}"]`)).toBeAttached();
+
+  // Hidden sections leave the page; without the slideshow the header stops floating over it.
+  await banner.locator('input[name="visible"]').uncheck();
+  await save("Banner «Para ella»", /Está oculta en la web/);
+  const hero = section("Diapositivas");
+  await hero.locator("summary").click();
+  await hero.locator('input[name="visible"]').uncheck();
+  await save("Diapositivas", /Está oculta en la web/);
+  await shop.reload();
+  await expect(shop.getByRole("heading", { name: "Banner de prueba" })).toHaveCount(0);
+  await expect(shop.locator(".hero")).toHaveCount(0);
+  expect(await shop.locator("header.header").evaluate((el) => getComputedStyle(el).position)).toBe("relative");
+
+  // Back as it was, for the tests that follow.
+  await hero.locator('input[name="visible"]').check();
+  await save("Diapositivas", /^Sección guardada\.$/);
+  await banner.locator('input[name="visible"]').check();
+  await save("Banner «Para ella»", /^Sección guardada\.$/);
+  await shop.reload();
+  await expect(shop.locator(".hero")).toHaveCount(1);
+  await shop.close();
+});
+
+test("hides, duplicates and deletes collections", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  const shop = await context.newPage();
+  const row = (slug: string) => page.locator("tr").filter({ hasText: `/collections/${slug}` });
+
+  // The eye hides a collection from the shop, and shows it again.
+  await page.goto("/admin/collections");
+  await row("nature").getByRole("button", { name: /^Ocultar / }).click();
+  await expect(row("nature").getByText("Oculta")).toBeVisible();
+  expect((await shop.goto("/collections/nature"))!.status()).toBe(404);
+  await page.goto("/admin/collections?show=hidden");
+  await expect(row("nature")).toBeVisible();
+  await row("nature").getByRole("button", { name: /^Mostrar / }).click();
+  await expect(row("nature")).toHaveCount(0);
+  expect((await shop.goto("/collections/nature"))!.status()).toBe(200);
+
+  // Collections the site links to can't be deleted.
+  await page.goto("/admin/collections/all");
+  await expect(page.getByText("No se puede eliminar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Eliminar colección" })).toHaveCount(0);
+
+  // Duplicate starts hidden; delete asks for confirmation, then removes it.
+  await page.goto("/admin/collections/nature");
+  await page.getByRole("button", { name: "Duplicar" }).click();
+  await expect(page).toHaveURL(/\/admin\/collections\/nature-copia$/);
+  await expect(page.getByText("Esta colección está oculta")).toBeVisible();
+  // A new address takes the editor along with it.
+  await page.locator('input[name="slug"]:not([type="hidden"])').fill("nature-prueba");
+  await page.locator('input[name="rule_value"]').fill("nature-prueba");
+  await page.getByRole("button", { name: "Guardar colección" }).click();
+  await expect(page).toHaveURL(/\/admin\/collections\/nature-prueba\?saved=1$/);
+  await expect(page.getByText("Colección guardada con su nueva dirección.")).toBeVisible();
+  await page.getByRole("button", { name: "Eliminar colección" }).click();
+  await expect(page.getByText("Marca la casilla para confirmar.")).toBeVisible();
+  await page.getByLabel(/Sí, eliminar/).check();
+  await page.getByRole("button", { name: "Eliminar colección" }).click();
+  await expect(page).toHaveURL(/\/admin\/collections$/);
+  await expect(row("nature-prueba")).toHaveCount(0);
+  await expect(row("nature")).toBeVisible();
+  await shop.close();
+});
+
 test("signs out and back in with the authenticator code", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
   await page.goto("/admin");
