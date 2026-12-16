@@ -66,8 +66,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Plazo de devolución", en: "Return window" },
         body: {
-          es: "Tienes 14 días desde la entrega para devolver cualquier pieza no personalizada, sin usar y en su caja original.\n\nPara empezar una devolución, escríbenos a hola@nanudi.com con tu número de pedido.",
-          en: "You have 14 days from delivery to return any non-personalised piece, unworn and in its original box.\n\nTo start a return, email us at hola@nanudi.com with your order number.",
+          es: "Tienes 14 días desde la entrega para devolver cualquier pieza no personalizada, sin usar y en su caja original.\n\nPara empezar una devolución, escríbenos a team@nanudi.es con tu número de pedido.",
+          en: "You have 14 days from delivery to return any non-personalised piece, unworn and in its original box.\n\nTo start a return, email us at team@nanudi.es with your order number.",
         },
       },
       {
@@ -150,8 +150,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Tus derechos", en: "Your rights" },
         body: {
-          es: "Puedes pedirnos acceder, corregir o borrar tus datos en cualquier momento escribiendo a hola@nanudi.com.",
-          en: "You can ask us to access, correct or delete your data at any time by emailing hola@nanudi.com.",
+          es: "Puedes pedirnos acceder, corregir o borrar tus datos en cualquier momento escribiendo a team@nanudi.es.",
+          en: "You can ask us to access, correct or delete your data at any time by emailing team@nanudi.es.",
         },
       },
     ],
@@ -166,8 +166,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Titular del sitio web", en: "Website owner" },
         body: {
-          es: "En cumplimiento de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI), te informamos de que este sitio web pertenece a:\n\nTitular: [Nombre y apellidos o razón social]\nNIF: [NIF]\nDomicilio: [Dirección completa]\nEmail: hola@nanudi.com\n[Si es una sociedad: inscrita en el Registro Mercantil de (ciudad), tomo, folio, hoja]",
-          en: "In accordance with Spanish Law 34/2002 on information society services and electronic commerce (LSSI), this website belongs to:\n\nOwner: [Full name or company name]\nTax ID (NIF): [NIF]\nAddress: [Full address]\nEmail: hola@nanudi.com\n[If a company: registered in the Mercantile Registry of (city), volume, folio, sheet]",
+          es: "En cumplimiento de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI), te informamos de que este sitio web pertenece a:\n\nTitular: [Nombre y apellidos o razón social]\nNIF: [NIF]\nDomicilio: [Dirección completa]\nEmail: team@nanudi.es\n[Si es una sociedad: inscrita en el Registro Mercantil de (ciudad), tomo, folio, hoja]",
+          en: "In accordance with Spanish Law 34/2002 on information society services and electronic commerce (LSSI), this website belongs to:\n\nOwner: [Full name or company name]\nTax ID (NIF): [NIF]\nAddress: [Full address]\nEmail: team@nanudi.es\n[If a company: registered in the Mercantile Registry of (city), volume, folio, sheet]",
         },
       },
       {

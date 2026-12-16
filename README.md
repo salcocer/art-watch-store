@@ -5,7 +5,7 @@ The online store for Nanudi: hand-painted anime watches, limited editions, one-o
 One Next.js app holds the shop, its API and the team's admin panel. It runs on **Cloudflare Workers** (through OpenNext), keeps its data in **Cloudflare D1**, stores photos in **R2**, sends email through **Cloudflare Email Service** and takes payments with **Stripe**. What's left before launch is in [TODO.md](TODO.md).
 
 - **Live (Stripe test mode):** https://nanudi.alealcocer08.workers.dev, from the `cloudflare_deploy` branch
-- **nanudi.com** is still the old Shopify shop until launch
+- **nanudi.es** is the new shop's address; **nanudi.com** is still the old Shopify shop until it moves to Cloudflare and redirects to nanudi.es
 
 **Contents**
 
@@ -61,7 +61,7 @@ flowchart LR
   shopper -- "card details, in Stripe's iframe" --> stripe
   stripe -- "webhook: paid, expired, refunded…" --> api
   api --> images --> r2
-  shopper -. "photos (files.nanudi.com)" .-> r2
+  shopper -. "photos (files.nanudi.es)" .-> r2
   actions --> mail
   api --> mail
   cron -- "GET /api/cron/daily" --> api
@@ -133,16 +133,16 @@ Locally in `.env.local` (copy `.env.example`). In production, in Cloudflare → 
 
 | Variable | For | Local | Production |
 |---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` (*build*) | Stripe return links, sitemap, share previews, links in emails | `http://localhost:3000` | `https://nanudi.alealcocer08.workers.dev` until launch, then `https://nanudi.com` |
+| `NEXT_PUBLIC_SITE_URL` (*build*) | Stripe return links, sitemap, share previews, links in emails | `http://localhost:3000` | `https://nanudi.es` |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (*build*) | The payment form | `pk_test_…` | `pk_test_…` until Stripe live mode, then `pk_live_…` |
 | `STRIPE_SECRET_KEY` (secret) | Checkout, refunds, codes | `sk_test_…` | `sk_test_…`, then a restricted live key `rk_live_…` |
 | `STRIPE_WEBHOOK_SECRET` (secret) | Webhook signatures | From `stripe listen` | From the Dashboard webhook endpoint |
 | `ADMIN_SECRET` (secret) | Encrypts two-factor secrets and commission links | 32+ random characters | 32+ random characters. **Never change it**: everyone would have to set up two-factor again |
 | `ADMIN_SETUP_TOKEN` (secret) | Creating the first owner account | Any 16+ characters | 16+ random characters |
 | `CRON_SECRET` (secret) | Protects `/api/cron/daily` | Any | Random (the Cron Trigger sends it) |
-| `UPLOADS_PUBLIC_URL` | Address of uploaded photos | Empty (served at `/files/…`) | `https://files.nanudi.com` once the bucket has that domain |
-| `CONTACT_TO` | The shop's inbox: forms, customers' replies | `wrangler.jsonc` → `vars` | `team@nanudi.com` |
-| `CONTACT_FROM` | The sender of every email, `Name <address>` on nanudi.com | `wrangler.jsonc` → `vars` | Same |
+| `UPLOADS_PUBLIC_URL` | Address of uploaded photos | Empty (served at `/files/…`) | `https://files.nanudi.es` once the bucket has that domain |
+| `CONTACT_TO` | The shop's inbox: forms, customers' replies | `wrangler.jsonc` → `vars` | `team@nanudi.es` |
+| `CONTACT_FROM` | The sender of every email, `Name <address>` on nanudi.es | `wrangler.jsonc` → `vars` | Same |
 
 Generate a random value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 
@@ -436,7 +436,7 @@ Day-to-day content is edited here, not in code. In code: colors and fonts at the
 
 ## 9. Email
 
-All email goes through **Cloudflare Email Service**: the `EMAIL` binding in `wrangler.jsonc`, sending from an address on nanudi.com once the domain is onboarded in Email Service → Email Sending (which needs nanudi.com's DNS on Cloudflare). `CONTACT_FROM` is the sender and `CONTACT_TO` the shop's inbox (`wrangler.jsonc` → `vars`); customers' replies go to the shop's inbox. The inbox itself is at hostedemail.com, not Cloudflare.
+All email goes through **Cloudflare Email Service**: the `EMAIL` binding in `wrangler.jsonc`, sending from an address on nanudi.es, onboarded in Email Service → Email Sending. `CONTACT_FROM` is the sender and `CONTACT_TO` the shop's inbox (`wrangler.jsonc` → `vars`); customers' replies go to the shop's inbox. Mail to team@nanudi.es reaches the team through Cloudflare Email Routing, which forwards it to their own inboxes.
 
 `sendMail()` (`src/lib/mail.ts`) never breaks a request: without the binding or a sender it only logs, and if Cloudflare refuses (domain not onboarded, daily limit) it logs the reason and returns `false`, so the caller can say the email wasn't sent.
 
@@ -461,7 +461,7 @@ flowchart LR
   up --> images["Images binding: resize<br/>(products: 2000×2000 smart crop)"]
   images --> r2[("R2 nanudi-uploads<br/>&lt;purpose&gt;/&lt;id&gt;.jpg")]
   r2 --> url{"UPLOADS_PUBLIC_URL?"}
-  url -- "set" --> pub["https://files.nanudi.com/…<br/>optimised by next/image"]
+  url -- "set" --> pub["https://files.nanudi.es/…<br/>optimised by next/image"]
   url -- "not set" --> app["/files/… route<br/>shown as is"]
 ```
 
@@ -604,7 +604,7 @@ The runner reads `.env.local` and fills in test values for the admin settings. W
 | VAT shows €0 | No tax registration in that mode, or no head office address (Stripe → Tax) |
 | Apple Pay / Google Pay missing | Domain not registered in Stripe → Settings → Payment method domains, or not HTTPS |
 | A payment method doesn't show | Off in that mode, or not supported for the shopper's country or currency |
-| No emails arrive | Ajustes → Sistema → Email; nanudi.com onboarded in Email Sending; Cloudflare → Email Service → activity; the Worker's logs ("email not sent") |
+| No emails arrive | Ajustes → Sistema → Email; nanudi.es onboarded in Email Sending; Cloudflare → Email Service → activity; the Worker's logs ("email not sent") |
 | Uploaded photo doesn't show | The `UPLOADS` binding; `UPLOADS_PUBLIC_URL` matches the bucket's custom domain and `images.remotePatterns` in `next.config.ts` |
 | Pages fail with a database error | The `DB` binding; migrations applied (`npm run db:migrate:remote`)? Cloudflare → D1 → `nanudi-db` → Metrics |
 | An admin change doesn't show on the shop | The save action must call `revalidateTag` for `catalog` or `content` |

@@ -10,7 +10,7 @@ import nextConfig from "../../next.config";
 
 const KEY = "product/0b6f1c2e-76b0-4ce2-b4c3-31b04d1bb246.jpg";
 // What storeFile() returns: the bucket's public domain in production, the app's own /files/ route otherwise.
-const PUBLIC = `https://files.nanudi.com/${KEY}`;
+const PUBLIC = `https://files.nanudi.es/${KEY}`;
 const APP = `/files/${KEY}`;
 
 describe("uploaded photos", () => {
@@ -36,9 +36,9 @@ describe("uploaded photos", () => {
 
   it.each([
     "https://example.com/product/x.jpg",
-    "https://files.nanudi.com.example.com/product/x.jpg",
-    "http://files.nanudi.com/product/x.jpg",
-    `https://files.nanudi.com/${KEY}?x=1`,
+    "https://files.nanudi.es.example.com/product/x.jpg",
+    "http://files.nanudi.es/product/x.jpg",
+    `https://files.nanudi.es/${KEY}?x=1`,
     "/files/../.env.local",
     "/files/product/../../secret.jpg",
     "/files/product/x.svg",

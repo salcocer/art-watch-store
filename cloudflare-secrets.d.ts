@@ -3,6 +3,6 @@
 // regenerates cloudflare-env.d.ts; this file adds these to it.
 interface CloudflareEnv {
   CRON_SECRET?: string;
-  /** Public address of the uploads bucket, e.g. https://files.nanudi.com. Unset: served at /files/… by the app. */
+  /** Public address of the uploads bucket, e.g. https://files.nanudi.es. Unset: served at /files/… by the app. */
   UPLOADS_PUBLIC_URL?: string;
 }

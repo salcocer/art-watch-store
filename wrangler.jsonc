@@ -9,7 +9,7 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "nanudi" }],
   "r2_buckets": [
-    // Photos uploaded in the admin panel (public at files.nanudi.com).
+    // Photos uploaded in the admin panel (public at files.nanudi.es).
     { "binding": "UPLOADS", "bucket_name": "nanudi-uploads" },
     // Next's page cache (private).
     { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "nanudi-next-cache" }
@@ -25,14 +25,14 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   // Resizes uploads and optimises next/image.
   "images": { "binding": "IMAGES" },
-  // Email (src/lib/mail.ts), from an address on nanudi.com once it's onboarded in
+  // Email (src/lib/mail.ts), from an address on nanudi.es once it's onboarded in
   // Cloudflare → Email Service → Email Sending.
   "send_email": [{ "name": "EMAIL" }],
   "vars": {
     // The shop's inbox: contact and bespoke forms, and where customers' replies go.
-    "CONTACT_TO": "team@nanudi.com",
+    "CONTACT_TO": "team@nanudi.es",
     // The sender of every email the site sends.
-    "CONTACT_FROM": "Nanudi <team@nanudi.com>"
+    "CONTACT_FROM": "Nanudi <team@nanudi.es>"
   },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },

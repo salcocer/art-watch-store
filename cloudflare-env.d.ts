@@ -9,8 +9,8 @@ interface __BaseEnv_CloudflareEnv {
 	EMAIL: SendEmail;
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
-	CONTACT_TO: "team@nanudi.com";
-	CONTACT_FROM: "Nanudi <hola@nanudi.com>";
+	CONTACT_TO: "team@nanudi.es";
+	CONTACT_FROM: "Nanudi <team@nanudi.es>";
 	NEXTJS_ENV: string;
 	NEXT_CACHE_DO_QUEUE: DurableObjectNamespace<import("./custom-worker").DOQueueHandler>;
 	WORKER_SELF_REFERENCE: Service<typeof import("./custom-worker").default>;

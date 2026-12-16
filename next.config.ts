@@ -2,10 +2,10 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Photos uploaded in the admin panel live in R2, public at files.nanudi.com
+  // Photos uploaded in the admin panel live in R2, public at files.nanudi.es
   // (src/lib/uploads.ts). next/image only optimises remote images from hosts listed here.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "files.nanudi.com", pathname: "/**" }],
+    remotePatterns: [{ protocol: "https", hostname: "files.nanudi.es", pathname: "/**" }],
   },
   experimental: {
     agentUpgrade: "security",

@@ -3,10 +3,10 @@
 //
 // A file's key is "<purpose>/<id>.jpg". It's reachable at two addresses:
 // - /files/<key>: served by the app itself (src/app/files), everywhere.
-// - https://files.nanudi.com/<key>: the bucket's public domain, when UPLOADS_PUBLIC_URL
+// - https://files.nanudi.es/<key>: the bucket's public domain, when UPLOADS_PUBLIC_URL
 //   is set (production). Faster, and next/image can optimise it (next.config.ts).
 
-export const UPLOADS_HOST = "files.nanudi.com";
+export const UPLOADS_HOST = "files.nanudi.es";
 
 const KEY = /^[a-z]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/;
 

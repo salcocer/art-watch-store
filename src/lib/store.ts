@@ -33,8 +33,8 @@ export interface StoreSettings {
 
 export const STORE: StoreSettings = {
   name: "Nanudi",
-  email: "hola@nanudi.com",
-  bespokeEmail: "hola@nanudi.com",
+  email: "team@nanudi.es",
+  bespokeEmail: "team@nanudi.es",
   // Placeholder: your WhatsApp number in international format, digits only.
   whatsapp: "34600000000",
   instagram: "https://www.instagram.com/",

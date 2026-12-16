@@ -3,14 +3,14 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 // Email goes out through Cloudflare Email Service: the EMAIL binding in
 // wrangler.jsonc, sending from an address on a domain onboarded in Email Sending
-// (nanudi.com). CONTACT_TO is the shop's inbox (contact and bespoke forms, and
+// (nanudi.es). CONTACT_TO is the shop's inbox (contact and bespoke forms, and
 // where customers' replies go); CONTACT_FROM the sender, "Name <address>".
 // Both are plain variables in wrangler.jsonc. Without the binding or a sender,
 // emails are only logged, so tests and offline development still work.
 
 type Address = string | { email: string; name: string };
 
-/** "Nanudi <hola@nanudi.com>" → { name, email }; a bare address stays a string. */
+/** "Nanudi <team@nanudi.es>" → { name, email }; a bare address stays a string. */
 export function parseAddress(value: string): Address {
   const m = value.match(/^\s*(.+?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/);
   return m ? { name: m[1]!.replace(/^"|"$/g, ""), email: m[2]! } : value.trim();
