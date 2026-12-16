@@ -32,7 +32,10 @@
     // The shop's inbox: contact and bespoke forms, and where customers' replies go.
     "CONTACT_TO": "team@nanudi.es",
     // The sender of every email the site sends.
-    "CONTACT_FROM": "Nanudi <team@nanudi.es>"
+    "CONTACT_FROM": "Nanudi <team@nanudi.es>",
+    // Public address of the uploads bucket (its R2 custom domain): new uploads are
+    // saved with this address. Unset, they're served by the app at /files/….
+    "UPLOADS_PUBLIC_URL": "https://files.nanudi.es"
   },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },

@@ -17,12 +17,15 @@ let db: DB;
 let dispose: () => Promise<void>;
 vi.mock("@/db", () => ({ getDb: async () => db }));
 vi.mock("@/lib/catalog-server", () => ({ getStoreSettings: async () => STORE }));
+const sent: { to: string | string[]; subject: string; text: string }[] = [];
+vi.mock("@/lib/mail", () => ({ sendMail: async (m: (typeof sent)[number]) => (sent.push(m), true) }));
 const { recordCheckout } = await import("@/lib/orders");
 
 const session = paidSession;
 const product = async (slug: string) => (await db.select().from(products).where(eq(products.slug, slug)))[0]!;
 
 beforeEach(async () => {
+  sent.length = 0;
   ({ db, dispose } = await testDb());
   await seed(db);
   await db.update(products).set({ stock: 2 }).where(eq(products.slug, "sora"));
@@ -44,6 +47,18 @@ describe("recording a paid checkout", () => {
     expect((await db.select().from(stockReservations))[0]!.status).toBe("converted");
     expect((await db.select().from(checkoutSessions))[0]).toMatchObject({ status: "complete", email: "ana@example.com" });
     expect(await db.select().from(orderEvents)).toMatchObject([{ orderId: order!.id, type: "paid" }]);
+  });
+
+  it("emails the customer a confirmation once, with the number, pieces, total and address", async () => {
+    const stripe = stripeReturning(session());
+    const order = await recordCheckout(stripe, "cs_test_order");
+    await recordCheckout(stripe, "cs_test_order");
+    const toCustomer = sent.filter((m) => m.to === "ana@example.com");
+    expect(toCustomer).toHaveLength(1);
+    expect(toCustomer[0]!.subject).toBe(`Pedido #${1000 + order!.id} confirmado · Nanudi`);
+    expect(toCustomer[0]!.text).toContain("1 × Reloj · 119,00");
+    expect(toCustomer[0]!.text).toContain("Total: 119,00");
+    expect(toCustomer[0]!.text).toContain("Calle 1\n28001 Madrid\nES");
   });
 
   it("makes one order when the same event arrives twice", async () => {

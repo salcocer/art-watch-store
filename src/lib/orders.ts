@@ -3,10 +3,11 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { runBatch } from "@/db/batch";
-import { checkoutSessions, materials, orderEvents, orderItems, orders, productMaterials, products, stockMovements, stockReservations, type OrderStatus } from "@/db/schema";
+import { checkoutSessions, materials, orderEvents, orderItems, orders, productMaterials, products, stockMovements, stockReservations, type Address, type OrderStatus } from "@/db/schema";
 import { notify } from "./admin/notify";
 import { addBusinessDays, eur, orderNumber } from "./admin/format";
 import { getStoreSettings } from "./catalog-server";
+import { sendMail } from "./mail";
 
 // Orders are created from Stripe's webhook (src/app/api/stripe/webhook). Stripe
 // stays the record of the payment; the orders table is the record of the order:
@@ -187,8 +188,11 @@ export async function recordCheckout(stripe: Stripe, sessionId: string) {
   if (result.created || result.becamePaid) {
     const o = result.order;
     const items = lines.map((l) => `${l.quantity} × ${l.description}`).join(", ");
-    await notify("order", `${result.becamePaid ? "Nuevo pedido" : "Pedido pendiente de pago"} ${orderNumber(o.id)} · ${eur(o.total)}`, items, `/admin/orders/${o.id}`);
+    const customer = [o.name, o.email && `<${o.email}>`, o.phone].filter(Boolean).join(" ");
+    const details = [items, customer, addressLines(o.shippingAddress), o.giftNote && `Nota de regalo: ${o.giftNote}`].filter(Boolean).join("\n\n");
+    await notify("order", `${result.becamePaid ? "Nuevo pedido" : "Pedido pendiente de pago"} ${orderNumber(o.id)} · ${eur(o.total)}`, details, `/admin/orders/${o.id}`);
   }
+  if (result.becamePaid) await emailOrderConfirmation(result.order);
   if (result.oversold.length) {
     await notify(
       "alert",
@@ -198,6 +202,38 @@ export async function recordCheckout(stripe: Stripe, sessionId: string) {
     );
   }
   return result.order;
+}
+
+/** A shipping address as lines: name, street, postcode and city, country. */
+function addressLines(a: Address | null) {
+  if (!a) return "";
+  return [a.name, a.line1, a.line2, [a.postal_code, a.city].filter(Boolean).join(" "), a.state, a.country].filter(Boolean).join("\n");
+}
+
+/**
+ * The customer's confirmation once the order is paid, in their language, from
+ * the shop's address (replies reach the shop's inbox): what they bought, the
+ * total and where it's going. Stripe's own receipt is separate.
+ */
+async function emailOrderConfirmation(order: typeof orders.$inferSelect) {
+  if (!order.email) return;
+  const db = await getDb();
+  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+  const es = order.locale !== "en";
+  const first = order.name?.split(" ")[0];
+  const lines = [
+    ...items.map((i) => `${i.quantity} × ${i.name} · ${eur(i.total)}`),
+    ...(order.discount ? [`${es ? "Descuento" : "Discount"}: −${eur(order.discount)}`] : []),
+    `${es ? "Envío" : "Shipping"}: ${order.shippingAmount ? eur(order.shippingAmount) : es ? "gratis" : "free"}`,
+    `Total: ${eur(order.total)}${order.tax ? (es ? ` (IVA incluido: ${eur(order.tax)})` : ` (VAT included: ${eur(order.tax)})`) : ""}`,
+  ].join("\n");
+  const address = addressLines(order.shippingAddress);
+  const text = es
+    ? `Hola${first ? ` ${first}` : ""},\n\nGracias por tu pedido. El pago se ha completado y ya lo estamos preparando.\n\nPedido ${orderNumber(order.id)}\n${lines}${address ? `\n\nLo enviaremos a:\n${address}` : ""}\n\nTe escribiremos cuando salga hacia ti, con el número de seguimiento. Si tienes cualquier duda, responde a este email.\n\nNanudi`
+    : `Hi${first ? ` ${first}` : ""},\n\nThank you for your order. Your payment is complete and we're getting it ready.\n\nOrder ${orderNumber(order.id)}\n${lines}${address ? `\n\nWe'll ship it to:\n${address}` : ""}\n\nWe'll write again when it's on its way, with the tracking number. If you have any question, just reply to this email.\n\nNanudi`;
+  await sendMail({ to: order.email, subject: es ? `Pedido ${orderNumber(order.id)} confirmado · Nanudi` : `Order ${orderNumber(order.id)} confirmed · Nanudi`, text }).catch((e) =>
+    console.error("order confirmation email failed", e),
+  );
 }
 
 /** A delayed payment method (a bank debit, say) failed after checkout. */

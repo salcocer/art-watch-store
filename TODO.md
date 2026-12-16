@@ -9,12 +9,12 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 | | State |
 |---|---|
 | **Site** | ✅ Live in Stripe test mode at **https://nanudi.es** (`www.nanudi.es` redirects there; the workers.dev address still works). Every page in both languages, checkout and a test purchase checked live |
-| **nanudi.es** | ✅ The shop's address until nanudi.com moves. Registered at GoDaddy (bought 2026-12-15), nameservers `eve`/`harlan.ns.cloudflare.com`, zone active on Cloudflare; `nanudi.es` and `www.nanudi.es` are custom domains of the `nanudi` Worker (`routes` in `wrangler.jsonc`). No MX yet |
+| **nanudi.es** | ✅ The shop's address until nanudi.com moves. Registered at GoDaddy (bought 2026-12-15), nameservers `eve`/`harlan.ns.cloudflare.com`, zone active on Cloudflare; `nanudi.es` and `www.nanudi.es` are custom domains of the `nanudi` Worker (`routes` in `wrangler.jsonc`); `files.nanudi.es` is the R2 bucket's domain; Email Sending enabled (SPF/DKIM on `cf-bounce`, `_dmarc` `p=reject`). No MX yet: `team@nanudi.es` can't receive until Email Routing is set up |
 | **Cloudflare** | ✅ Workers Paid. D1 `nanudi-db` (all migrations applied; 16 products, 15 published; 1 test order) and `nanudi-next-tags`; R2 `nanudi-uploads` and `nanudi-next-cache`; the five secrets; Cron Trigger at 07:00 UTC |
 | **Automatic deploys** | ✅ Repository connected (production branch `main`; every push to `main` deploys); build and runtime variables set; first build deployed and checked 2026-12-14; previews build and upload |
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
-| **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify. No mailboxes: the MX points to Shopify's email forwarding (`hostedemail.com`), and `team@nanudi.com` (the site's inbox and sender) doesn't exist yet |
-| **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
+| **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify. No mailboxes: the MX points to Shopify's email forwarding (`hostedemail.com`). The site's email is on nanudi.es, so nothing here blocks it |
+| **Email** | 🟡 Sends from `Nanudi <team@nanudi.es>` (nanudi.es onboarded in Email Sending 2026-12-16). Receiving `team@nanudi.es` needs Email Routing (step 3). Forms are also saved in the panel |
 | **Stripe sandbox** | ✅ Test webhook to `https://nanudi.es/api/stripe/webhook` with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. Preset tax code left as is (every product and checkout sets its own); 🟡 no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
 | **Stripe live** | ❌ Not checked: only the sandbox is connected to Claude. Assume not activated |
 | **CI** | ✅ 88 unit, 27 smoke and 15 browser tests on every push |
@@ -35,7 +35,6 @@ Changes nothing visible: the website stays on Shopify until step 8.
 
 **Now:**
 - [ ] **You:** Shopify → Settings → Domains → nanudi.com: auto-renew **on**, and the registrant contact details correct. Editing the contact details restarts the 60-day lock, so do it now or not at all.
-- [ ] **You:** create **`team@nanudi.com`** as a forward in Shopify (Settings → Domains → nanudi.com → email forwarding) to the inbox(es) the team reads. It's the site's inbox and sender (`CONTACT_TO`, `CONTACT_FROM`) but doesn't exist yet: without it, form emails and customer replies bounce once the site sends email (step 3). Shopify's forwarding stops when the domain leaves Shopify; step 3 replaces it with Cloudflare Email Routing.
 
 **From ~2027-02-01:**
 - [ ] **You:** pick a registrar that lets you set nameservers (Porkbun, Namecheap…) and make an account there.
@@ -51,19 +50,22 @@ Changes nothing visible: the website stays on Shopify until step 8.
 
 ## 3. Email
 
-- [ ] **Claude** (after 2): `npx wrangler email sending enable nanudi.com`. Cloudflare adds its sending records (SPF/return path on `cf-bounce.nanudi.com`, DKIM); the hostedemail inbox is unaffected.
-- [ ] **You:** decide how the team reads **`team@nanudi.com`** after the move, and set it up as soon as nanudi.com is active on Cloudflare (Shopify's forwarding stops with the transfer):
-  - **Forwarding only (free):** Cloudflare → Email Service → Email Routing → `team@` → the team's own inboxes. Customers' emails arrive; replies go out from the admin panel (Mensajes), which sends as `team@`.
-  - **Real mailboxes** (Google Workspace, Zoho Mail, iCloud+, Fastmail…), if the team wants to write as `@nanudi.com` from their mail apps. Same as step 10's business email: do both at once. Add the provider's MX and SPF in Cloudflare DNS (SPF merged with Cloudflare's sending, one record).
-- [x] **Sender:** `Nanudi <team@nanudi.com>` (`CONTACT_FROM` in `wrangler.jsonc`), the same address as the shop's inbox, so customers who reply to it directly reach the team.
+The site's email is on **nanudi.es** (2026-12-16): `team@nanudi.es` is the shop's inbox (`CONTACT_TO`), the sender (`CONTACT_FROM`) and the address on the site and policies.
+
+- [x] **Claude:** `npx wrangler email sending enable nanudi.es`. Cloudflare added its sending records (SPF/return path on `cf-bounce.nanudi.es`, DKIM, `_dmarc` `p=reject`).
+- [ ] **You:** decide how the team reads **`team@nanudi.es`** and set it up now; until then, mail to it bounces:
+  - **Forwarding only (free):** Cloudflare → nanudi.es → Email → Email Routing → enable (adds the MX records) → custom address `team@` → the team's own inboxes (each one confirms a verification email). Customers' emails arrive; replies go out from the admin panel (Mensajes), which sends as `team@`.
+  - **Real mailboxes** (Google Workspace, Zoho Mail, iCloud+, Fastmail…), if the team wants to write as `@nanudi.es` from their mail apps. Same as step 10's business email: do both at once. Add the provider's MX and SPF in Cloudflare DNS (SPF merged with Cloudflare's sending, one record).
+- [x] **Sender:** `Nanudi <team@nanudi.es>` (`CONTACT_FROM` in `wrangler.jsonc`), the same address as the shop's inbox, so customers who reply to it directly reach the team.
 - [ ] **You (optional):** verify the team's own inboxes as destination addresses in Email Service: emails to them are then free and outside the daily limit.
-- [ ] **Claude:** deploy and send each email once on the workers.dev site: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
+- [ ] **Claude** (after Email Routing): send each email once on nanudi.es: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
 - [ ] **Claude:** check deliverability with a mail tester (SPF, DKIM and DMARC pass), then **You:** after two weeks of clean DMARC reports, tighten `_dmarc` to `v=DMARC1; p=quarantine; rua=mailto:…`.
 
-## 4. Photos on files.nanudi.com
+## 4. Photos on files.nanudi.es
 
-- [ ] **You** (after 2): R2 → `nanudi-uploads` → Settings → Custom domain → `files.nanudi.com`.
-- [ ] **Claude:** set `UPLOADS_PUBLIC_URL=https://files.nanudi.com` (runtime variable), redeploy, check an upload loads from there.
+- [x] **Claude:** R2 → `nanudi-uploads` → custom domain `files.nanudi.es` (2026-12-16).
+- [x] **Claude:** `UPLOADS_PUBLIC_URL=https://files.nanudi.es` (`wrangler.jsonc` → `vars`); a test file loads from there.
+- [ ] **Claude:** upload a photo in the admin panel and check it's saved and shown from `files.nanudi.es`.
 
 ## 5. The team
 
