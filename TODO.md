@@ -4,13 +4,14 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 
 **You** = accounts, dashboards, decisions. **Claude** = code, commands, checks.
 
-## Where things stand (checked 2026-12-14)
+## Where things stand (checked 2026-12-16)
 
 | | State |
 |---|---|
-| **Site** | ✅ Live in Stripe test mode at https://nanudi.alealcocer08.workers.dev (deployed by hand from `cloudflare_deploy`). Every page in both languages, checkout and a test purchase checked live |
+| **Site** | ✅ Live in Stripe test mode at **https://nanudi.es** (`www.nanudi.es` redirects there; the workers.dev address still works). Every page in both languages, checkout and a test purchase checked live |
+| **nanudi.es** | ✅ The shop's address until nanudi.com moves. Registered at GoDaddy (bought 2026-12-15), nameservers `eve`/`harlan.ns.cloudflare.com`, zone active on Cloudflare; `nanudi.es` and `www.nanudi.es` are custom domains of the `nanudi` Worker (`routes` in `wrangler.jsonc`). No MX yet |
 | **Cloudflare** | ✅ Workers Paid. D1 `nanudi-db` (all migrations applied; 16 products, 15 published; 1 test order) and `nanudi-next-tags`; R2 `nanudi-uploads` and `nanudi-next-cache`; the five secrets; Cron Trigger at 07:00 UTC |
-| **Automatic deploys** | ✅ Repository connected (production branch `cloudflare_deploy`); build and runtime variables set; first build deployed and checked 2026-12-14; previews build and upload |
+| **Automatic deploys** | ✅ Repository connected (production branch `main`; every push to `main` deploys); build and runtime variables set; first build deployed and checked 2026-12-14; previews build and upload |
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
 | **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify. No mailboxes: the MX points to Shopify's email forwarding (`hostedemail.com`), and `team@nanudi.com` (the site's inbox and sender) doesn't exist yet |
 | **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
@@ -28,7 +29,7 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 
 ## 2. Domain: nanudi.com from Shopify to Cloudflare (from ~2027-02-01)
 
-nanudi.com was bought through Shopify on 2026-12-03. Shopify doesn't let you change the nameservers of a domain it registered, and Cloudflare Registrar only takes domains already on Cloudflare's nameservers, so there's no direct Shopify → Cloudflare transfer. A .com also can't change registrar for 60 days after purchase (an ICANN rule, at every registrar): nanudi.com can move from about **2027-02-01**. Until then the new site runs on workers.dev; do steps 6 and 7 meanwhile. ([Shopify](https://help.shopify.com/en/manual/domains/managing-domain-ownership/transferring-shopify-domains), [Cloudflare](https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare/))
+nanudi.com was bought through Shopify on 2026-12-03. Shopify doesn't let you change the nameservers of a domain it registered, and Cloudflare Registrar only takes domains already on Cloudflare's nameservers, so there's no direct Shopify → Cloudflare transfer. A .com also can't change registrar for 60 days after purchase (an ICANN rule, at every registrar): nanudi.com can move from about **2027-02-01**. Until then the new site runs on nanudi.es; do steps 6 and 7 meanwhile. ([Shopify](https://help.shopify.com/en/manual/domains/managing-domain-ownership/transferring-shopify-domains), [Cloudflare](https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare/))
 
 Changes nothing visible: the website stays on Shopify until step 8.
 

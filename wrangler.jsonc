@@ -36,6 +36,11 @@
   },
   // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
   "triggers": { "crons": ["0 7 * * *"] },
+  // The shop's address (a zone on this account). www.nanudi.es redirects to nanudi.es (custom-worker.ts).
+  "routes": [
+    { "pattern": "nanudi.es", "custom_domain": true },
+    { "pattern": "www.nanudi.es", "custom_domain": true }
+  ],
   "observability": { "enabled": true },
   // Deploys keep the variables set in the dashboard (Settings → Variables and Secrets).
   "keep_vars": true

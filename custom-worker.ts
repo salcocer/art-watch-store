@@ -4,9 +4,17 @@
 import { default as handler } from "./.open-next/worker.js";
 
 export default {
-  fetch: handler.fetch,
+  fetch(request, env, ctx) {
+    // One address for the shop: www.nanudi.es → nanudi.es, same path and query.
+    const url = new URL(request.url);
+    if (url.hostname === "www.nanudi.es") {
+      url.hostname = "nanudi.es";
+      return Response.redirect(url.toString(), 301);
+    }
+    return handler.fetch(request, env, ctx);
+  },
   async scheduled(_event, env, ctx) {
-    const request = new Request("https://nanudi.com/api/cron/daily", { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
+    const request = new Request("https://nanudi.es/api/cron/daily", { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
     ctx.waitUntil(handler.fetch(request, env, ctx));
   },
 } satisfies ExportedHandler<CloudflareEnv>;
