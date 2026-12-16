@@ -15,7 +15,7 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 | **Admin** | ✅ Owner account created, two-factor on. Team not invited yet |
 | **nanudi.com** | ❌ Not on Cloudflare. Bought through Shopify on 2026-12-03 (registrar Tucows, DNS on Shopify's `ns-cloud-b1…b4.googledomains.com`), expires 2027-12-03. Shopify doesn't allow other nameservers and the 60-day lock ends ~2027-02-01, so it can't move before then. Website on Shopify. No mailboxes: the MX points to Shopify's email forwarding (`hostedemail.com`), and `team@nanudi.com` (the site's inbox and sender) doesn't exist yet |
 | **Email** | ❌ Code ready (Cloudflare Email Service), but nanudi.com isn't onboarded for sending, so no email goes out yet. Forms still work and are saved in the panel |
-| **Stripe sandbox** | ✅ Test webhook to workers.dev with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. Preset tax code left as is (every product and checkout sets its own); 🟡 no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
+| **Stripe sandbox** | ✅ Test webhook to `https://nanudi.es/api/stripe/webhook` with the six events; Spain VAT registration ("small seller"); cards, Klarna, PayPal, Bizum, Link, Apple Pay on. Preset tax code left as is (every product and checkout sets its own); 🟡 no promotion codes; Apple Pay / Google Pay domain only `checkout.stripe.com` |
 | **Stripe live** | ❌ Not checked: only the sandbox is connected to Claude. Assume not activated |
 | **CI** | ✅ 88 unit, 27 smoke and 15 browser tests on every push |
 
