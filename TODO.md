@@ -23,7 +23,7 @@ Everything left before nanudi.com opens on the new site, in order, then what mak
 
 ## 1. Automatic deploys ✅
 
-- [x] **You:** Workers & Pages → `nanudi` → Settings → Build → Variables and secrets → add `NEXT_PUBLIC_SITE_URL` = `https://nanudi.alealcocer08.workers.dev` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` = the `pk_test_…` key from `.env.local`. Add the same two under Settings → Variables and Secrets (runtime). **Before any push**: without them the build still deploys, but the payment form breaks and links point to `localhost`.
+- [x] **You:** Workers & Pages → `nanudi` → Settings → Build → Variables and secrets → add `NEXT_PUBLIC_SITE_URL` = `https://nanudi.es` (was the workers.dev address until 2026-12-16) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` = the `pk_test_…` key from `.env.local`. Add the same two under Settings → Variables and Secrets (runtime). **Before any push**: without them the build still deploys, but the payment form breaks and links point to `localhost`.
 - [x] **You:** Settings → Builds → Previews Base: build command `npx opennextjs-cloudflare build`, preview command `npx opennextjs-cloudflare upload`.
 - [x] **Claude:** push, then check the first build: migrations step (the token needs D1 Edit), the deploy, and the live site (pages, checkout, Ajustes → Sistema).
 
