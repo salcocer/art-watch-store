@@ -58,7 +58,8 @@ The site's email is on **nanudi.es** (2026-12-16): `team@nanudi.es` is the shop'
   - **Real mailboxes** (Google Workspace, Zoho Mail, iCloud+, Fastmail…), if the team wants to write as `@nanudi.es` from their mail apps. Same as step 10's business email: do both at once. Add the provider's MX and SPF in Cloudflare DNS (SPF merged with Cloudflare's sending, one record).
 - [x] **Sender:** `Nanudi <team@nanudi.es>` (`CONTACT_FROM` in `wrangler.jsonc`), the same address as the shop's inbox, so customers who reply to it directly reach the team.
 - [ ] **You (optional):** verify the team's own inboxes as destination addresses in Email Service: emails to them are then free and outside the daily limit.
-- [ ] **Claude** (after Email Routing): send each email once on nanudi.es: contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
+- [ ] **You:** a test order on nanudi.es ([README.md → Test mode](README.md#test-mode)); **Claude** checks the order, the webhook and the logs. Then a test email to `team@nanudi.es` from another account: it should reach `csaavpopos@gmail.com`.
+- [ ] **Claude** (after Email Routing): send each email once on nanudi.es: order confirmation, contact form, bespoke request, message reply, team invitation, commission quote / sketch / message, "your watch is finished", shipping with tracking, a team alert. Check each arrives, isn't in spam, and its links work.
 - [ ] **Claude:** check deliverability with a mail tester (SPF, DKIM and DMARC pass), then **You:** after two weeks of clean DMARC reports, tighten `_dmarc` to `v=DMARC1; p=quarantine; rua=mailto:…`.
 
 ## 4. Photos on files.nanudi.es
@@ -121,7 +122,7 @@ Everything here is set separately in live mode: nothing carries over from the sa
 - [ ] **Uploads:** a product photo, a sketch and a homepage image save to R2 and load from `files.nanudi.com`.
 - [ ] **Share preview:** paste `https://nanudi.com` into WhatsApp: image and title show.
 - [ ] **Search:** add the site to Google Search Console (Cloudflare can add the verification record), submit `https://nanudi.com/sitemap.xml`. Also Bing Webmaster Tools (it can import from Search Console).
-- [ ] **Clean up test data:** test order #1 and anything else made while testing; delete the test-mode webhook to workers.dev.
+- [ ] **Clean up test data:** test order #1 and anything else made while testing; delete the test-mode webhook (now on nanudi.es).
 
 ## 10. Looking professional
 

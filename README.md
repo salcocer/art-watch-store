@@ -370,7 +370,7 @@ Stripe keeps test and live completely apart: separate keys, settings and data. T
 |---|---|---|
 | Account | **nanudi sandbox** (`acct_1UkpY1Qg7m3vTBsx`) | The Nanudi account, once activated |
 | Keys | `sk_test_…`, `pk_test_…` | `rk_live_…` (restricted), `pk_live_…` |
-| Webhook secret | `stripe listen` locally; the test endpoint for workers.dev | The live Dashboard endpoint |
+| Webhook secret | `stripe listen` locally; the test endpoint for `https://nanudi.es/api/stripe/webhook` | The live Dashboard endpoint |
 
 | Card | Result |
 |---|---|
@@ -379,6 +379,13 @@ Stripe keeps test and live completely apart: separate keys, settings and data. T
 | `4000 0000 0000 0002` | Declined |
 
 Any future expiry, CVC and postcode. Klarna, PayPal and Bizum open a Stripe test page where you approve or fail the payment. Apple Pay and Google Pay don't appear on `localhost`. Keep using test keys locally after launch; only the production Worker gets live keys.
+
+**A test order on the live site** (while it's in test mode), done by a person: Claude doesn't type card numbers into a public site, even test ones.
+
+1. On https://nanudi.es, add a watch to the cart and check out.
+2. Email: an inbox you can read (e.g. the owner's). Card `4242 4242 4242 4242`, any future expiry and CVC, any name and Spanish address. Pay.
+3. Check: the order in the panel (Pedidos) with its stock taken; **"[Nanudi] Nuevo pedido #…"** in the inboxes of the team members whose role and settings include orders; **"Pedido #… confirmado · Nanudi"** in the customer's inbox, both from `team@nanudi.es`. Claude can check the webhook, the database and the Worker's logs (`npx wrangler tail`).
+4. Afterwards, refund it from the panel or leave it for the clean-up before launch (TODO.md, step 9).
 
 A **restricted live key** needs: Checkout Sessions (write), Payment Intents and Charges (read), Refunds (write), Coupons and Promotion Codes (write), Tax Registrations (read), Account (read).
 
@@ -445,10 +452,11 @@ All email goes through **Cloudflare Email Service**: the `EMAIL` binding in `wra
 | Contact form, bespoke request | The shop (`CONTACT_TO`) | Someone writes (also saved in the panel) |
 | Reply to a message | Customer | Replying in Mensajes |
 | Commission quote, sketch, messages | Customer | From the commission page |
+| Order confirmation: number, pieces, total, address | Customer | The order is paid (`src/lib/orders.ts`) |
 | Shipping with tracking, "your watch is finished" | Customer | From the order page |
 | Team invitation | New member | Ajustes → Equipo |
 | Alerts: new order, payment failed, dispute, late orders, sold out, EU threshold | The team, by role | Stripe confirms, or the daily job finds one |
-| Payment receipt | Customer | Sent by **Stripe** |
+| Payment receipt | Customer | Sent by **Stripe** (live mode only, if receipts are on in Stripe's settings) |
 
 **Cost:** included in Workers Paid (3,000 emails a month, then $0.35 per 1,000); emails to verified destination addresses are free.
 
