@@ -20,8 +20,8 @@ export interface Post {
 
 export const POSTS: Post[] = [
   {
-    slug: "care-hand-painted-watch",
-    title: { es: "Cómo cuidar un reloj pintado a mano", en: "How to Care for a Hand-Painted Watch" },
+    slug: "care-nanudi-watch",
+    title: { es: "Cómo cuidar tu reloj Nanudi", en: "How to Care for Your Nanudi Watch" },
     excerpt: {
       es: "Cinco hábitos sencillos para que los colores de tu Nanudi sigan como el primer día durante años.",
       en: "Five simple habits to keep your Nanudi's colors looking new for years.",
@@ -33,7 +33,7 @@ export const POSTS: Post[] = [
     tags: ["Cuidado", "Taller"],
     art: { pattern: "sakura", colors: ["#ffe3ec", "#f28bb0", "#5b2a4a"], finish: "gold" },
     body: {
-      es: `Un reloj pintado a mano es una pequeña obra de arte que llevas puesta. La buena noticia es que cuidarlo es muy fácil.
+      es: `Un reloj Nanudi es una pequeña obra de arte que llevas puesta. La buena noticia es que cuidarlo es muy fácil.
 
 ## 1. Agua, la justa
 Tu Nanudi aguanta salpicaduras y lluvia, pero no está pensado para nadar ni para la ducha. Quítatelo antes de meterte en el agua.
@@ -49,7 +49,7 @@ Cuando no lo lleves, guárdalo en su caja o en un estuche, lejos del sol directo
 
 ## 5. Revisión cada dos años
 Cambia la pila cuando se agote. La primera sustitución corre de nuestra cuenta.`,
-      en: `A hand-painted watch is a small artwork you wear. The good news: looking after it is easy.
+      en: `A Nanudi watch is a small artwork you wear. The good news: looking after it is easy.
 
 ## 1. Water, in moderation
 Your Nanudi handles splashes and rain, but it isn't made for swimming or showering. Take it off before you get in the water.
@@ -96,7 +96,7 @@ Kawaii es la colección más alegre: Mochi, Kumo y Neko Café sacan una sonrisa 
 Ensō, Shiro y Kuro dicen mucho con muy poco.
 
 ## Para quien lo tiene todo
-Un diseño a medida: su mascota, su viaje favorito o su personaje, pintado solo para esa persona.`,
+Un diseño a medida: su mascota, su viaje favorito o su personaje, en un reloj hecho solo para esa persona.`,
       en: `Giving a watch is giving time. Giving a Nanudi is giving a story.
 
 ## For the one who lives in shōnen mode
@@ -112,15 +112,15 @@ Kawaii is our happiest collection: Mochi, Kumo and Neko Café make anyone smile.
 Ensō, Shiro and Kuro say a lot with very little.
 
 ## For the one who has everything
-A bespoke design: their pet, their favorite trip or their character, painted just for them.`,
+A bespoke design: their pet, their favorite trip or their character, on a watch made just for them.`,
     },
   },
   {
     slug: "from-sketch-to-dial",
-    title: { es: "Del boceto a la esfera: así pintamos un Nanudi", en: "From Sketch to Dial: How We Paint a Nanudi" },
+    title: { es: "Del boceto a la esfera: así hacemos un Nanudi", en: "From Sketch to Dial: How We Make a Nanudi" },
     excerpt: {
-      es: "Lupa, pinceles de tres pelos y mucha paciencia. Te contamos qué pasa en el taller.",
-      en: "A loupe, three-hair brushes and plenty of patience. Here's what happens in the studio.",
+      es: "Diseño, impresión, lupa y mucha paciencia. Te contamos qué pasa en el taller.",
+      en: "Design, printing, a loupe and plenty of patience. Here's what happens in the studio.",
     },
     category: { es: "Taller", en: "Studio" },
     date: "2026-10-30",
@@ -132,13 +132,13 @@ A bespoke design: their pet, their favorite trip or their character, painted jus
       es: `Cada reloj Nanudi pasa por las mismas cinco etapas, tanto si es una edición limitada como un encargo a medida.
 
 ## El boceto
-Dibujamos la esfera en papel a tamaño real. Marcamos dónde caen las agujas para que nunca tapen lo importante.
+Preparamos el diseño a tamaño real. Marcamos dónde caen las agujas para que nunca tapen lo importante.
 
 ## La preparación
-Abrimos un reloj nuevo, sacamos la esfera y le damos una capa de imprimación para que la pintura agarre.
+Abrimos un reloj nuevo, sacamos la esfera y la dejamos lista para el diseño.
 
-## La pintura
-Pintamos de fondo a frente: primero el cielo y los fondos, después las sombras y, al final, las luces. Los detalles más finos se pintan con un solo pelo.
+## La impresión
+Imprimimos el diseño al tamaño exacto de la esfera y comprobamos que los colores y los detalles más finos se vean bien.
 
 ## El sellado
 Una capa de barniz UV protege los colores del sol y del roce.
@@ -148,13 +148,13 @@ Montamos el reloj, lo cronometramos durante 24 horas y lo revisamos con lupa. So
       en: `Every Nanudi watch goes through the same five stages, whether it's a limited edition or a bespoke commission.
 
 ## The sketch
-We draw the dial on paper at full size, marking where the hands fall so they never hide what matters.
+We prepare the design at full size, marking where the hands fall so they never hide what matters.
 
 ## The prep
-We open a new watch, take out the dial and prime it so the paint grips.
+We open a new watch, take out the dial and get it ready for the design.
 
-## The painting
-We paint from back to front: first the sky and backgrounds, then the shadows, and the highlights last. The finest details are painted with a single hair.
+## The printing
+We print the design at the exact size of the dial and check that the colors and the finest details look right.
 
 ## The seal
 A coat of UV varnish protects the colors from sunlight and wear.

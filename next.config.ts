@@ -10,6 +10,14 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
   },
+  async redirects() {
+    // The post's old address said "hand-painted"; the dials are printed.
+    return ["", "/en"].map((lang) => ({
+      source: `${lang}/blog/care-hand-painted-watch`,
+      destination: `${lang}/blog/care-nanudi-watch`,
+      permanent: true,
+    }));
+  },
   async headers() {
     return [
       {

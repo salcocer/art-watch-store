@@ -4,8 +4,8 @@ import type { Dict } from "./es";
 
 export const en: Dict = {
   meta: {
-    title: "Nanudi · Hand-painted anime watches",
-    description: "Watches with hand-painted anime dials: one-of-one pieces, limited editions and bespoke designs. Free shipping to Spain and the EU.",
+    title: "Nanudi · Anime watches with printed dials",
+    description: "Watches with printed anime dials: one-of-one pieces, limited editions and bespoke designs. Free shipping to Spain and the EU.",
   },
 
   ui: {
@@ -26,7 +26,7 @@ export const en: Dict = {
     cart: {
       title: "Cart",
       empty: "Your cart is empty",
-      emptyHint: "Take a look at our hand-painted watches.",
+      emptyHint: "Take a look at our anime watches.",
       continue: "Continue shopping",
       subtotal: "Subtotal",
       taxNote: "VAT included. Shipping calculated at checkout.",
@@ -117,14 +117,14 @@ export const en: Dict = {
     hero: [
       { eyebrow: "Anime Collection", title: "Satori", cta: "Discover", href: "/products/satori" },
       { eyebrow: "Gift Season", title: "Up to 20% off", cta: "Discover", href: "/collections/gifts" },
-      { eyebrow: "Bespoke", title: "Your anime, painted by hand", cta: "Start", href: "/pages/bespoke" },
+      { eyebrow: "Bespoke", title: "Your anime, on your watch", cta: "Start", href: "/pages/bespoke" },
     ],
-    collections: { title: "Hand-Painted Watches", sub: "Pick your genre and find the dial that speaks for you", allSub: "Art beyond the hour" },
+    collections: { title: "Illustrated Watches", sub: "Pick your genre and find the dial that speaks for you", allSub: "Art beyond the hour" },
     forHer: { title: "Made for her wrist.", sub: "Delicate dials, petite cases and plenty of color, chosen for her.", cta: "Shop for her" },
     cards: [
-      { title: "One-of-One Pieces", sub: "Unrepeatable designs, painted only once", cta: "Explore collection", href: "/collections/unique-pieces" },
+      { title: "One-of-One Pieces", sub: "Unrepeatable designs, made only once", cta: "Explore collection", href: "/collections/unique-pieces" },
       { title: "Limited Edition", sub: "Short runs, numbered by hand", cta: "See the editions", href: "/collections/limited-edition" },
-      { title: "Design your watch", sub: "Tell us the story, we'll paint it", cta: "Learn more", href: "/pages/bespoke" },
+      { title: "Design your watch", sub: "Tell us the story, we'll design it", cta: "Learn more", href: "/pages/bespoke" },
     ],
     splits: [
       {
@@ -140,8 +140,8 @@ export const en: Dict = {
         href: "/collections/straps",
       },
       {
-        title: "How We Paint Every Dial",
-        text: "We open a new watch, take out the dial and paint it by hand with three-hair brushes, layer by layer, under a magnifier. Then we seal it, put the watch back together and test it for 24 hours before it leaves the studio.",
+        title: "How We Make Every Dial",
+        text: "We design the dial at its exact size and print it in full detail. Then we seal it, put the watch together and test it for 24 hours before it leaves the studio.",
         cta: "Discover",
         href: "/pages/about",
       },
@@ -150,10 +150,10 @@ export const en: Dict = {
     statement: {
       kicker: "NANUDI",
       lines: ["ART", "ON YOUR", "WRIST"],
-      text: "Nanudi puts the anime you love where you'll see it every day: on your wrist, painted by hand.",
+      text: "Nanudi puts the anime you love where you'll see it every day: on your wrist.",
       cta: "Learn more >",
     },
-    mosaic: { title: "Watches & Art for Anime Fans", sub: "Hand-painted watches, straps and cases for collectors" },
+    mosaic: { title: "Watches & Art for Anime Fans", sub: "Illustrated watches, straps and cases for collectors" },
   },
 
   mosaic: {
@@ -167,7 +167,7 @@ export const en: Dict = {
   },
 
   trust: [
-    { icon: "check", title: "Handmade", text: "Brush-painted and checked under a loupe." },
+    { icon: "check", title: "Checked One by One", text: "Printed dial, checked under a loupe." },
     { icon: "heart", title: "14-Day Returns", text: "On non-personalised pieces. See our {link}.", link: "Return Policy" },
     { icon: "truck", title: "Free Shipping", text: "Across Spain and the European Union." },
     { icon: "user", title: "Friendly Support", text: "Real people, real answers." },
@@ -216,15 +216,15 @@ export const en: Dict = {
     needHelp: "Need help?",
     needHelpSub: "Get in touch with us",
     features: [
-      { icon: "brush", title: "Hand-painted in our studio", text: "No prints, no stickers." },
+      { icon: "check", title: "Printed dial", text: "Printed in full detail and checked under a loupe." },
       { icon: "truck", title: "Free shipping", text: "Across Spain and the EU." },
       { icon: "heart", title: "14-day returns", text: "On non-personalised pieces. See our policy." },
       { icon: "headset", title: "Friendly support", text: "Real people who reply within 24 h." },
     ],
     details: "Details",
     bullets: {
-      handPainted: "Hand-painted: no two dials are alike.",
-      unique: "One of one: it will never be painted again.",
+      handPainted: "Dial printed in full detail.",
+      unique: "One of one: it will never be made again.",
       limited: "Limited edition of {n} pieces, numbered by hand.",
       varnish: "Sealed with a UV-protective varnish.",
     },
@@ -235,47 +235,47 @@ export const en: Dict = {
       ["Movement", "Japanese quartz"],
       ["Water resistance", "5 ATM (splashes, not swimming)"],
       ["Strap", "20 mm, quick release"],
-      ["Dial", "Hand-painted, UV varnish"],
+      ["Dial", "Printed, UV varnish"],
     ],
     shippingTitle: "Shipping & Returns",
     shippingText:
-      "We paint every watch after you order and ship it with tracking within {days}. Shipping is free to Spain and the EU. You have 14 days from delivery to return non-personalised pieces.",
+      "We prepare every watch after you order and ship it with tracking within {days}. Shipping is free to Spain and the EU. You have 14 days from delivery to return non-personalised pieces.",
     storyLead:
-      "Every {name} starts as a plain watch. We open it, take out the dial and turn it into a canvas: hours of brushwork, layer by layer, until the story fits in 38 millimetres.",
+      "Every {name} starts as a plain watch. We open it, take out the dial and give it a design of its own, printed in full detail, until the story fits in 38 millimetres.",
     storyBody:
-      "We use artist-grade acrylics and three-hair brushes, working under a magnifier. Once the paint is dry, we seal the dial with UV varnish, put the watch back together and test it for 24 hours. That's why no two are alike: every brushstroke is different.",
+      "We print the artwork at the exact size of the dial and check it under a loupe. Then we seal the dial with UV varnish, put the watch back together and test it for 24 hours.",
     insideTitle: "Under the Glass",
     inside: [
-      { title: "Hand-painted dial", text: "Every detail is painted by our artists with fine brushes: no prints, no decals." },
+      { title: "Printed dial", text: "The artwork is printed at the exact size of the dial, with all its colors and details." },
       { title: "Stainless steel case", text: "38 mm of brushed and polished steel, comfortable on almost any wrist." },
       { title: "Japanese quartz movement", text: "Accurate, reliable, with a battery that lasts about two years." },
-      { title: "Hardened mineral crystal", text: "Protects the paint without dulling its colors." },
+      { title: "Hardened mineral crystal", text: "Protects the dial without dulling its colors." },
       { title: "Interchangeable strap", text: "20 mm quick release, compatible with all our straps." },
     ],
     artTitle: "The Art of {name}",
     artText: [
-      "Before we touch a brush, we draw the dial on paper at its exact size. We plan where the hands fall at every hour so the design can breathe.",
-      "Then we paint from back to front: first the sky, then the shadows, and the highlights last. The final details are painted with a single hair of the brush.",
+      "Before we print, we prepare the design at the exact size of the dial. We plan where the hands fall at every hour so the design can breathe.",
+      "Then we print it and check that the colors and the smallest details look right on the dial.",
     ],
     craftTitle: "From Sketch to Wrist",
     craftText: [
-      "A Nanudi takes four to eight hours of painting, spread over several days so each layer can dry properly.",
+      "We prepare every Nanudi after you order, with the dial printed at its exact size.",
       "We check it under a loupe, seal it, time it for 24 hours and pack it in its gift box. When it reaches you, it's ready to wear.",
     ],
-    related: { title: "You May Also Like", sub: "More pieces painted in our studio" },
+    related: { title: "You May Also Like", sub: "More pieces from our studio" },
   },
 
   bespoke: {
     metaTitle: "Design your watch",
-    metaDescription: "Your story, hand-painted on the dial of a Nanudi watch. Personal and corporate commissions.",
-    tag: "Made to order · By hand",
+    metaDescription: "Your story, printed on the dial of a Nanudi watch. Personal and corporate commissions.",
+    tag: "Made to order · Just for you",
     headline: ["YOUR STORY.", "IN 38", "MILLIMETRES."],
-    text: "A character that shaped you, your pet, the city where you met. We turn it into a one-off dial, hand-painted in our studio.",
+    text: "A character that shaped you, your pet, the city where you met. We turn it into a one-off dial, designed and printed for you.",
     cta: "Tell us your idea",
     tour: "How we work",
     note: "Only a rough idea? Perfect: the design is our job.",
     whoTitle: ["FOR YOU", "OR YOUR TEAM?"],
-    whoText: "We paint watches for fans, couples and families, and for companies too. Pick one and we'll show you some examples.",
+    whoText: "We make watches for fans, couples and families, and for companies too. Pick one and we'll show you some examples.",
     paths: [
       { key: "personal", title: "Personal", text: "Birthdays, anniversaries and treats for yourself." },
       { key: "corporate", title: "Corporate", text: "Team gifts, client gifts and launches." },
@@ -301,27 +301,27 @@ export const en: Dict = {
     steps: [
       { title: "You write to us", text: "Tell us the idea in your own words and attach whatever you have: photos, screenshots, references." },
       { title: "A sketch in 72 hours", text: "We send you a colour sketch and adjust it until you love it." },
-      { title: "On the brush", text: "We paint the dial by hand, layer by layer, and seal it with UV varnish." },
+      { title: "Onto the dial", text: "We print the design on the dial and seal it with UV varnish." },
       { title: "In a gift box", text: "We test the watch for 24 hours and ship it ready to wear." },
     ],
     formKicker: "Bespoke commission",
     formTitle: ["TELL US", "YOUR", "IDEA."],
-    formText: "Fill in the form and we'll reply within 24 hours with questions, an estimated price and timing. We don't paint anything until you approve.",
+    formText: "Fill in the form and we'll reply within 24 hours with questions, an estimated price and timing. We don't print anything until you approve.",
   },
 
   about: {
     metaTitle: "About",
     title: "Hi, we're Nanudi",
-    sub: "Anime, brushes and watches with a soul",
+    sub: "Anime, illustration and watches with a soul",
     intro:
-      "Nanudi started with a simple idea: if you wear your favorite anime on your T-shirt, your phone case and your wall, why not on your wrist? We paint watches by hand so every one of them tells a story.",
+      "Nanudi started with a simple idea: if you wear your favorite anime on your T-shirt, your phone case and your wall, why not on your wrist? We make watches with printed dials so every one of them tells a story.",
     blocks: [
       {
         title: "From Drawing to Watch",
         sub: "Who we are",
         text: [
-          "We're a small studio of illustrators and watch lovers. We started painting dials for ourselves and our friends, and one day realised we didn't want to stop.",
-          "Today we paint every Nanudi watch by hand, one by one, with the same patience as on day one.",
+          "We're a small studio of illustration and watch lovers. We started designing dials for ourselves and our friends, and one day realised we didn't want to stop.",
+          "Today we prepare every Nanudi watch with the same patience as on day one.",
         ],
       },
       {
@@ -336,7 +336,7 @@ export const en: Dict = {
         title: "How We Work",
         sub: "Our process",
         text: [
-          "We open new watches, take out the dial and paint it with artist acrylics and the finest brushes, under a magnifier, layer by layer.",
+          "We open new watches, take out the dial and give it our design, printed at its exact size and checked under a loupe.",
           "Then we seal it with UV varnish, put the watch back together and test it for 24 hours. Only then does it leave the studio.",
         ],
       },
@@ -352,7 +352,7 @@ export const en: Dict = {
         title: "Made to Last",
         sub: "What we believe",
         text: [
-          "We'd rather paint fewer watches and paint them well. We use materials that stand up to daily wear and check every piece before it ships.",
+          "We'd rather make fewer watches and make them well. We use materials that stand up to daily wear and check every piece before it ships.",
           "If something isn't perfect, we fix it. Simple as that.",
         ],
       },
@@ -363,15 +363,15 @@ export const en: Dict = {
     pillarsTitle: "Our Pillars",
     pillarsSub: "Who we are",
     pillars: [
-      { icon: "heart", title: "Otaku at heart", text: "We paint what we love, and it shows in every detail." },
-      { icon: "check", title: "Patient brush", text: "No rushing: every layer dries before the next one goes on." },
+      { icon: "heart", title: "Otaku at heart", text: "We design what we love, and it shows in every detail." },
+      { icon: "check", title: "Patience", text: "No rushing: we get every detail right before we call a watch finished." },
       { icon: "check", title: "Every piece counts", text: "We check every watch under a loupe before it ships." },
       { icon: "check", title: "No grey watches", text: "Color, personality and a story on every dial." },
       { icon: "check", title: "Quality that lasts", text: "UV varnish, hardened crystal and stainless steel." },
       { icon: "check", title: "Always learning", text: "Every commission pushes us to try new techniques." },
     ],
     discoverTitle: "Discover Nanudi",
-    discoverSub: "Hand-painted watches, straps and cases",
+    discoverSub: "Illustrated watches, straps and cases",
     discoverText: "Every design begins with a story. Find yours in our collections, or ask us for a bespoke one.",
   },
 
@@ -389,9 +389,9 @@ export const en: Dict = {
       { icon: "chat", title: "WhatsApp", text: "Message us anytime at {phone} and send photos of your idea." },
     ],
     studioTitle: "OUR STUDIO",
-    studioText: "We paint every watch by hand in our small studio. We don't have a physical shop yet, but you can follow the whole process on our socials.",
+    studioText: "We prepare every watch in our small studio. We don't have a physical shop yet, but you can follow the whole process on our socials.",
     studioWhereLabel: "Where we are",
-    studioWhere: "Handmade in Spain · Shipping across the EU",
+    studioWhere: "From Spain · Shipping across the EU",
     studioHoursLabel: "Support hours",
     studioHours: "Monday to Friday, 10 am to 6 pm",
     studioWhatsapp: "Message us on WhatsApp",
@@ -421,8 +421,8 @@ export const en: Dict = {
         sub: "Before and after you buy.",
         items: [
           ["I haven't received an order confirmation. What should I do?", "Check your spam folder. If it hasn't arrived within an hour, email us with your name and the address you used and we'll look into it."],
-          ["How long does it take to prepare my order?", "We paint every watch after you buy it. It takes 5 to 7 business days to leave the studio. Bespoke designs take 2 to 3 weeks."],
-          ["Can I change or cancel my order?", "Yes, as long as we haven't started painting it. Write to us as soon as possible and we'll sort it out."],
+          ["How long does it take to prepare my order?", "We prepare every watch after you buy it. It takes 5 to 7 business days to leave the studio. Bespoke designs take 2 to 3 weeks."],
+          ["Can I change or cancel my order?", "Yes, as long as we haven't started preparing it. Write to us as soon as possible and we'll sort it out."],
           ["How do I track my order?", "When it leaves the studio we email you the tracking number."],
           ["Can I use a discount code?", "Yes: you'll find the field for your code on the checkout page."],
         ],
@@ -452,8 +452,8 @@ export const en: Dict = {
         sub: "If something isn't right.",
         items: [
           ["Can I return a watch?", "Yes, you have 14 days from delivery to return non-personalised pieces, unworn and in their box."],
-          ["What about bespoke designs?", "Bespoke watches are painted just for you, so they can't be returned. If something isn't right, we'll fix it."],
-          ["Is there a warranty?", "Yes: a 2-year warranty on the movement. The paint is covered against manufacturing defects."],
+          ["What about bespoke designs?", "Bespoke watches are made just for you, so they can't be returned. If something isn't right, we'll fix it."],
+          ["Is there a warranty?", "Yes: a 2-year warranty on the movement. The dial print is covered against manufacturing defects."],
           ["My watch arrived damaged. What should I do?", "Email us with photos within 48 hours and we'll send a new one or repair it free of charge."],
         ],
       },
@@ -462,8 +462,8 @@ export const en: Dict = {
         sub: "How a commission works.",
         items: [
           ["Do I need a design?", "No. An idea, a few photos or a character is enough: we'll make the design."],
-          ["Can I see the design before you paint it?", "Yes. We send you the sketch and don't paint anything until you approve it."],
-          ["Do you paint copyrighted characters?", "We paint original designs inspired by anime. We don't reproduce protected characters or logos without permission."],
+          ["Can I see the design before you print it?", "Yes. We send you the sketch and don't print anything until you approve it."],
+          ["Do you make copyrighted characters?", "We make original designs inspired by anime. We don't reproduce protected characters or logos without permission."],
           ["Can I send you my own watch?", "In some cases, yes. Tell us the model in the form and we'll let you know."],
         ],
       },
@@ -498,8 +498,8 @@ export const en: Dict = {
     copyLink: "Copy link",
     promoKicker: "Collection",
     bespokeKicker: "Nanudi bespoke",
-    bespokeTitle: "Your idea, our brush",
-    bespokeText: "Hand-painted watches that tell your story.",
+    bespokeTitle: "Your idea, our design",
+    bespokeText: "Illustrated watches that tell your story.",
     bespokeCta: "Learn more",
     clubKicker: "Community",
     clubTitle: "Join the Nanudi Club",

@@ -35,7 +35,7 @@ export interface HomeSections {
   statement: { visible: boolean; kicker: L; lines: L[]; text: L; cta: L; href: string; image?: string };
   /** Seven tiles in a fixed layout. Without an image a tile shows its collection's banner. */
   mosaic: { visible: boolean; title: L; sub: L; tiles: { label: L; href: string; image?: string }[] };
-  /** The four promises (handmade, returns, shipping, support). Texts in Contenido → Textos. */
+  /** The four promises (checked one by one, returns, shipping, support). Texts in Contenido → Textos. */
   trust: { visible: boolean };
 }
 
@@ -52,7 +52,7 @@ export const SECTIONS: { key: SectionKey; name: string; hint: string }[] = [
   { key: "featured", name: "Reloj destacado", hint: "Un reloj grande con su precio y una foto al lado." },
   { key: "statement", name: "Frase «Arte en tu muñeca»", hint: "Foto y un panel azul con una frase grande." },
   { key: "mosaic", name: "Mosaico", hint: "Siete fotos enlazadas, en tres filas." },
-  { key: "trust", name: "Garantías", hint: "Las cuatro cajas del final: hecho a mano, devoluciones, envío y atención." },
+  { key: "trust", name: "Garantías", hint: "Las cuatro cajas del final: revisado uno a uno, devoluciones, envío y atención." },
 ];
 
 const MOSAIC_HREFS = [

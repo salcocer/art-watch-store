@@ -20,7 +20,7 @@ export interface StoreSettings {
   /** Flat shipping price in euros; 0 = free. */
   shippingFee: number;
   returnDays: number;
-  /** Business days to paint a watch after the order. */
+  /** Business days to make a watch after the order. */
   buildDaysMin: number;
   buildDaysMax: number;
   /** Deposit for bespoke commissions, percent. */
@@ -41,7 +41,7 @@ export const STORE: StoreSettings = {
   tiktok: "https://www.tiktok.com/",
   youtube: "https://www.youtube.com/",
   company: "Nanudi",
-  city: { es: "Hecho a mano en España", en: "Handmade in Spain" },
+  city: { es: "Desde España", en: "From Spain" },
   currency: "eur",
   shippingFee: 0,
   returnDays: 14,
@@ -70,7 +70,7 @@ export const HOMEPAGE: HomepageSettings = {
   hero: [
     { eyebrow: { es: "Colección Anime", en: "Anime Collection" }, title: { es: "Satori", en: "Satori" }, cta: { es: "Descubrir", en: "Discover" }, href: "/products/satori", product: "satori" },
     { eyebrow: { es: "Colección Naturaleza", en: "Nature Collection" }, title: { es: "Midori", en: "Midori" }, cta: { es: "Descubrir", en: "Discover" }, href: "/products/midori", product: "midori" },
-    { eyebrow: { es: "A medida", en: "Bespoke" }, title: { es: "Tu anime, pintado a mano", en: "Your anime, painted by hand" }, cta: { es: "Empezar", en: "Start" }, href: "/pages/bespoke" },
+    { eyebrow: { es: "A medida", en: "Bespoke" }, title: { es: "Tu anime, en tu reloj", en: "Your anime, on your watch" }, cta: { es: "Empezar", en: "Start" }, href: "/pages/bespoke" },
   ],
   featured: "satori",
   favorites: ["satori", "midori", "kage", "hanazono", "bakuhatsu", "sora", "boken", "kagami", "inyo", "yuyake"],

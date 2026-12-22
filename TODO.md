@@ -78,7 +78,7 @@ The site's email is on **nanudi.es** (2026-12-16): `team@nanudi.es` is the shop'
 - [ ] **Rights to the artwork.** The biggest risk. The Anime collection uses other companies' characters and downloaded fan art, and every product's rights field says "Sin comprobar". Decide per design: own art, commissioned with rights, licensed, or removed. Unlicensed characters can lead to takedowns and to Stripe closing the account.
 - [ ] **Terms of service** say "We don't reproduce protected characters or trademarks without their owners' permission", which the Anime collection contradicts today. Make them match the rights decision.
 - [ ] **VAT scheme:** confirm with your *gestor*: Spain "small seller" now, OSS above €10,000 a year of EU cross-border sales to consumers.
-- [ ] **"Hand-painted, no prints or stickers"** is on every product page. If any dial is printed, change the claim (Contenido → Textos) or the descriptions.
+- [x] **"Hand-painted" claims** removed from the whole site: the dials are printed.
 - [ ] **Promises on the site:** build time (5–7 days), 24-hour test, 2-year warranty, free first battery, free EU shipping, 14-day returns, support hours. Keep only what you offer.
 - [ ] **Newsletter 10% discount:** create the code (Marketing → Códigos de descuento, in test and live mode) or remove the promise. There's none in Stripe yet.
 - [ ] **Aviso legal** (`/policies/legal-notice`): fill in the owner's name, NIF and address (Contenido → Páginas legales). Spanish law (LSSI) requires them.

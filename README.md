@@ -1,6 +1,6 @@
 # Nanudi
 
-The online store for Nanudi: hand-painted anime watches, limited editions, one-of-one pieces and bespoke commissions. Spanish by default, English under `/en`.
+The online store for Nanudi: anime watches with printed dials, limited editions, one-of-one pieces and bespoke commissions. Spanish by default, English under `/en`.
 
 One Next.js app holds the shop, its API and the team's admin panel. It runs on **Cloudflare Workers** (through OpenNext), keeps its data in **Cloudflare D1**, stores photos in **R2**, sends email through **Cloudflare Email Service** and takes payments with **Stripe**. What's left before launch is in [TODO.md](TODO.md).
 

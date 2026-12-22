@@ -271,8 +271,8 @@ export const SEED_COLLECTIONS: SeedCollection[] = [
     slug: "all",
     title: { es: "Todos los relojes", en: "All Watches" },
     description: {
-      es: "Cada esfera es una obra pintada a mano: anime, color y horas de trabajo en tu muñeca.",
-      en: "Every dial is a hand-painted artwork: anime, color and hours of work on your wrist.",
+      es: "Cada esfera es una ilustración impresa: anime y color en tu muñeca.",
+      en: "Every dial is a printed illustration: anime and color on your wrist.",
     },
     rule: { type: "kind", value: "watch" },
     art: T.shonen,
@@ -304,8 +304,8 @@ export const SEED_COLLECTIONS: SeedCollection[] = [
     slug: "unique-pieces",
     title: { es: "Piezas únicas", en: "One-of-One Pieces" },
     description: {
-      es: "Relojes que solo existen una vez. Cuando se venden, no se vuelven a pintar.",
-      en: "Watches that exist only once. When they sell, they're never painted again.",
+      es: "Relojes que solo existen una vez. Cuando se venden, no se vuelven a hacer.",
+      en: "Watches that exist only once. When they sell, they're never made again.",
     },
     rule: { type: "tag", value: "unique" },
     art: { pattern: "speedlines", colors: ["#fff1d6", "#e02b20", "#2a0a08"] },

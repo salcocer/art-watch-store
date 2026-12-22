@@ -27,8 +27,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Plazos de entrega", en: "Delivery times" },
         body: {
-          es: "Pintamos cada reloj después de tu pedido, así que tarda entre 5 y 7 días laborables en salir del taller. Después, el transporte tarda lo siguiente:",
-          en: "We paint every watch after you order, so it takes 5 to 7 business days to leave the studio. After that, delivery takes:",
+          es: "Preparamos cada reloj después de tu pedido, así que tarda entre 5 y 7 días laborables en salir del taller. Después, el transporte tarda lo siguiente:",
+          en: "We prepare every watch after you order, so it takes 5 to 7 business days to leave the studio. After that, delivery takes:",
         },
         table: {
           head: [
@@ -73,8 +73,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Piezas personalizadas", en: "Personalised pieces" },
         body: {
-          es: "Los diseños a medida se pintan solo para ti, así que no admiten devolución salvo defecto. Si algo no está bien, lo arreglamos.",
-          en: "Bespoke designs are painted just for you, so they can't be returned unless faulty. If something isn't right, we'll fix it.",
+          es: "Los diseños a medida se hacen solo para ti, así que no admiten devolución salvo defecto. Si algo no está bien, lo arreglamos.",
+          en: "Bespoke designs are made just for you, so they can't be returned unless faulty. If something isn't right, we'll fix it.",
         },
       },
       {
@@ -87,8 +87,8 @@ export const POLICIES: Policy[] = [
       {
         h: { es: "Garantía", en: "Warranty" },
         body: {
-          es: "Todos los relojes tienen 2 años de garantía en el movimiento. La pintura está cubierta frente a defectos de fabricación.",
-          en: "Every watch has a 2-year warranty on the movement. The paint is covered against manufacturing defects.",
+          es: "Todos los relojes tienen 2 años de garantía en el movimiento. La impresión de la esfera está cubierta frente a defectos de fabricación.",
+          en: "Every watch has a 2-year warranty on the movement. The dial print is covered against manufacturing defects.",
         },
       },
     ],
@@ -113,10 +113,10 @@ export const POLICIES: Policy[] = [
         },
       },
       {
-        h: { es: "Piezas hechas a mano", en: "Handmade pieces" },
+        h: { es: "Esferas impresas", en: "Printed dials" },
         body: {
-          es: "Cada reloj se pinta a mano, así que puede haber pequeñas diferencias respecto a las fotos. Son parte del trabajo artesanal, no un defecto.",
-          en: "Every watch is painted by hand, so it may differ slightly from the photos. That's part of the craft, not a defect.",
+          es: "Las esferas de nuestros relojes son impresas. Los colores pueden variar ligeramente respecto a las fotos.",
+          en: "The dials of our watches are printed. Colors may vary slightly from the photos.",
         },
       },
       {

@@ -3,8 +3,8 @@
 
 export const es = {
   meta: {
-    title: "Nanudi · Relojes de anime pintados a mano",
-    description: "Relojes con esferas de anime pintadas a mano, piezas únicas, ediciones limitadas y diseños a medida. Envío gratis a España y la UE.",
+    title: "Nanudi · Relojes de anime con esfera impresa",
+    description: "Relojes con esferas de anime impresas, piezas únicas, ediciones limitadas y diseños a medida. Envío gratis a España y la UE.",
   },
 
   // Strings used by interactive (client) components.
@@ -26,7 +26,7 @@ export const es = {
     cart: {
       title: "Carrito",
       empty: "Tu carrito está vacío",
-      emptyHint: "Echa un vistazo a nuestros relojes pintados a mano.",
+      emptyHint: "Echa un vistazo a nuestros relojes de anime.",
       continue: "Seguir comprando",
       subtotal: "Subtotal",
       taxNote: "IVA incluido. El envío se calcula al pagar.",
@@ -117,14 +117,14 @@ export const es = {
     hero: [
       { eyebrow: "Colección Anime", title: "Satori", cta: "Descubrir", href: "/products/satori" },
       { eyebrow: "Temporada de regalos", title: "Hasta un 20% de descuento", cta: "Descubrir", href: "/collections/gifts" },
-      { eyebrow: "A medida", title: "Tu anime, pintado a mano", cta: "Empezar", href: "/pages/bespoke" },
+      { eyebrow: "A medida", title: "Tu anime, en tu reloj", cta: "Empezar", href: "/pages/bespoke" },
     ],
-    collections: { title: "Relojes pintados a mano", sub: "Elige tu género y encuentra la esfera que habla de ti", allSub: "Arte más allá de la hora" },
+    collections: { title: "Relojes ilustrados", sub: "Elige tu género y encuentra la esfera que habla de ti", allSub: "Arte más allá de la hora" },
     forHer: { title: "Hecho para su muñeca.", sub: "Esferas delicadas, cajas pequeñas y mucho color, elegidos para ella.", cta: "Ver para ella" },
     cards: [
-      { title: "Piezas únicas", sub: "Diseños irrepetibles, pintados una sola vez", cta: "Ver colección", href: "/collections/unique-pieces" },
+      { title: "Piezas únicas", sub: "Diseños irrepetibles, hechos una sola vez", cta: "Ver colección", href: "/collections/unique-pieces" },
       { title: "Edición limitada", sub: "Series cortas, numeradas a mano", cta: "Ver ediciones", href: "/collections/limited-edition" },
-      { title: "Diseña tu reloj", sub: "Cuéntanos la historia y la pintamos", cta: "Saber más", href: "/pages/bespoke" },
+      { title: "Diseña tu reloj", sub: "Cuéntanos la historia y la diseñamos", cta: "Saber más", href: "/pages/bespoke" },
     ],
     splits: [
       {
@@ -140,8 +140,8 @@ export const es = {
         href: "/collections/straps",
       },
       {
-        title: "Así pintamos cada esfera",
-        text: "Abrimos un reloj nuevo, sacamos la esfera y la pintamos a mano con pinceles de tres pelos, capa a capa, bajo la lupa. Después la sellamos, la volvemos a montar y la probamos 24 horas antes de que salga del taller.",
+        title: "Así hacemos cada esfera",
+        text: "Diseñamos la esfera a su tamaño exacto y la imprimimos con todo detalle. Después la sellamos, montamos el reloj y lo probamos 24 horas antes de que salga del taller.",
         cta: "Descubrir",
         href: "/pages/about",
       },
@@ -150,10 +150,10 @@ export const es = {
     statement: {
       kicker: "NANUDI",
       lines: ["ARTE", "EN TU", "MUÑECA"],
-      text: "Nanudi lleva el anime que te gusta a donde lo verás cada día: tu muñeca, pintado a mano.",
+      text: "Nanudi lleva el anime que te gusta a donde lo verás cada día: tu muñeca.",
       cta: "Saber más >",
     },
-    mosaic: { title: "Relojes y arte para fans del anime", sub: "Relojes pintados a mano, correas y estuches para coleccionistas" },
+    mosaic: { title: "Relojes y arte para fans del anime", sub: "Relojes ilustrados, correas y estuches para coleccionistas" },
   },
 
   mosaic: {
@@ -167,7 +167,7 @@ export const es = {
   },
 
   trust: [
-    { icon: "check", title: "Hecho a mano", text: "Pintado a pincel y revisado con lupa." },
+    { icon: "check", title: "Revisado uno a uno", text: "Esfera impresa y revisada con lupa." },
     { icon: "heart", title: "Devoluciones en 14 días", text: "En piezas no personalizadas. Consulta la {link}.", link: "política de devoluciones" },
     { icon: "truck", title: "Envío gratis", text: "A toda España y la Unión Europea." },
     { icon: "user", title: "Atención cercana", text: "Personas reales, respuestas reales." },
@@ -216,15 +216,15 @@ export const es = {
     needHelp: "¿Necesitas ayuda?",
     needHelpSub: "Escríbenos",
     features: [
-      { icon: "brush", title: "Pintado a mano en el taller", text: "Nada de impresiones ni pegatinas." },
+      { icon: "check", title: "Esfera impresa", text: "Impresa con todo detalle y revisada con lupa." },
       { icon: "truck", title: "Envío gratis", text: "A toda España y la UE." },
       { icon: "heart", title: "Devoluciones en 14 días", text: "En piezas no personalizadas. Consulta la política." },
       { icon: "headset", title: "Atención cercana", text: "Personas reales que responden en 24 h." },
     ],
     details: "Detalles",
     bullets: {
-      handPainted: "Pintado a mano: no hay dos esferas iguales.",
-      unique: "Pieza única: no se volverá a pintar.",
+      handPainted: "Esfera impresa con todo detalle.",
+      unique: "Pieza única: no se volverá a hacer.",
       limited: "Edición limitada de {n} piezas, numeradas a mano.",
       varnish: "Sellado con barniz protector UV.",
     },
@@ -235,47 +235,47 @@ export const es = {
       ["Movimiento", "Cuarzo japonés"],
       ["Resistencia al agua", "5 ATM (salpicaduras, no para nadar)"],
       ["Correa", "20 mm, cambio rápido"],
-      ["Esfera", "Pintada a mano, barniz UV"],
+      ["Esfera", "Impresa, barniz UV"],
     ],
     shippingTitle: "Envíos y devoluciones",
     shippingText:
-      "Pintamos cada reloj después de tu pedido y lo enviamos con seguimiento en {days}. El envío es gratis a España y la UE. Tienes 14 días desde la entrega para devolver las piezas no personalizadas.",
+      "Preparamos cada reloj después de tu pedido y lo enviamos con seguimiento en {days}. El envío es gratis a España y la UE. Tienes 14 días desde la entrega para devolver las piezas no personalizadas.",
     storyLead:
-      "Cada {name} empieza como un reloj sencillo. Lo abrimos, sacamos la esfera y la convertimos en un lienzo: horas de pincel, capa a capa, hasta que la historia cabe en 38 milímetros.",
+      "Cada {name} empieza como un reloj sencillo. Lo abrimos, sacamos la esfera y le damos un diseño propio, impreso con todo detalle, hasta que la historia cabe en 38 milímetros.",
     storyBody:
-      "Usamos pinturas acrílicas de artista y pinceles de tres pelos, trabajando bajo lupa. Cuando la pintura está seca, sellamos la esfera con barniz UV, montamos el reloj de nuevo y lo probamos durante 24 horas. Por eso no hay dos iguales: cada pincelada es diferente.",
+      "Imprimimos la ilustración al tamaño exacto de la esfera y la revisamos con lupa. Después sellamos la esfera con barniz UV, montamos el reloj de nuevo y lo probamos durante 24 horas.",
     insideTitle: "Bajo el cristal",
     inside: [
-      { title: "Esfera pintada a mano", text: "Cada detalle está pintado por nuestros artistas con pinceles finos: nada de impresiones ni calcomanías." },
+      { title: "Esfera impresa", text: "La ilustración se imprime al tamaño exacto de la esfera, con todos sus colores y detalles." },
       { title: "Caja de acero inoxidable", text: "38 mm de acero cepillado y pulido, cómoda en casi cualquier muñeca." },
       { title: "Movimiento de cuarzo japonés", text: "Preciso, fiable y con una pila que dura unos dos años." },
-      { title: "Cristal mineral endurecido", text: "Protege la pintura sin apagar sus colores." },
+      { title: "Cristal mineral endurecido", text: "Protege la esfera sin apagar sus colores." },
       { title: "Correa intercambiable", text: "20 mm con cambio rápido, compatible con todas nuestras correas." },
     ],
     artTitle: "El arte de {name}",
     artText: [
-      "Antes de tocar un pincel, dibujamos la esfera en papel al tamaño exacto. Decidimos dónde caen las agujas a cada hora para que el diseño respire.",
-      "Después pintamos de fondo a frente: primero el cielo, luego las sombras y al final las luces. Los últimos detalles se pintan con un solo pelo del pincel.",
+      "Antes de imprimir, preparamos el diseño al tamaño exacto de la esfera. Decidimos dónde caen las agujas a cada hora para que el diseño respire.",
+      "Después lo imprimimos y comprobamos que los colores y los detalles más pequeños se vean bien en la esfera.",
     ],
     craftTitle: "Del boceto a tu muñeca",
     craftText: [
-      "Un Nanudi tarda entre cuatro y ocho horas de pintura, repartidas en varios días para que cada capa se seque bien.",
+      "Preparamos cada Nanudi después de tu pedido, con la esfera impresa a su tamaño exacto.",
       "Lo revisamos con lupa, lo sellamos, lo cronometramos durante 24 horas y lo empaquetamos en su caja de regalo. Cuando llega a tu casa, está listo para estrenar.",
     ],
-    related: { title: "También te puede gustar", sub: "Más piezas pintadas en nuestro taller" },
+    related: { title: "También te puede gustar", sub: "Más piezas de nuestro taller" },
   },
 
   bespoke: {
     metaTitle: "Diseña tu reloj",
-    metaDescription: "Tu historia, pintada a mano en la esfera de un reloj Nanudi. Encargos personales y para empresas.",
-    tag: "Por encargo · A mano",
+    metaDescription: "Tu historia, impresa en la esfera de un reloj Nanudi. Encargos personales y para empresas.",
+    tag: "Por encargo · A tu medida",
     headline: ["TU HISTORIA.", "EN 38", "MILÍMETROS."],
-    text: "Un personaje que te marcó, tu mascota, la ciudad donde os conocisteis. Lo convertimos en una esfera única, pintada a mano en nuestro taller.",
+    text: "Un personaje que te marcó, tu mascota, la ciudad donde os conocisteis. Lo convertimos en una esfera única, diseñada e impresa para ti.",
     cta: "Contar mi idea",
     tour: "Cómo trabajamos",
     note: "¿Solo tienes una idea vaga? Perfecto: el diseño es cosa nuestra.",
     whoTitle: ["¿PARA TI", "O TU EQUIPO?"],
-    whoText: "Pintamos relojes para fans, parejas y familias, y también para empresas. Elige y te enseñamos algunos ejemplos.",
+    whoText: "Hacemos relojes para fans, parejas y familias, y también para empresas. Elige y te enseñamos algunos ejemplos.",
     paths: [
       { key: "personal", title: "Personal", text: "Cumpleaños, aniversarios y caprichos para ti." },
       { key: "corporate", title: "Empresas", text: "Regalos de equipo, clientes y lanzamientos." },
@@ -301,27 +301,27 @@ export const es = {
     steps: [
       { title: "Nos escribes", text: "Cuéntanos la idea con tus palabras y adjunta lo que tengas: fotos, capturas, referencias." },
       { title: "Boceto en 72 horas", text: "Te enviamos un boceto a color y lo ajustamos hasta que te encante." },
-      { title: "Al pincel", text: "Pintamos la esfera a mano, capa a capa, y la sellamos con barniz UV." },
+      { title: "A la esfera", text: "Imprimimos el diseño en la esfera y la sellamos con barniz UV." },
       { title: "Con caja regalo", text: "Probamos el reloj 24 horas y te lo enviamos listo para estrenar." },
     ],
     formKicker: "Encargo a medida",
     formTitle: ["CUÉNTANOS", "TU", "IDEA."],
-    formText: "Rellena el formulario y te respondemos en 24 horas con preguntas, un precio orientativo y plazos. No pintamos nada sin tu aprobación.",
+    formText: "Rellena el formulario y te respondemos en 24 horas con preguntas, un precio orientativo y plazos. No imprimimos nada sin tu aprobación.",
   },
 
   about: {
     metaTitle: "Sobre nosotros",
     title: "Hola, somos Nanudi",
-    sub: "Anime, pincel y relojes con alma",
+    sub: "Anime, ilustración y relojes con alma",
     intro:
-      "Nanudi nació de una idea sencilla: si llevas tu anime favorito en la camiseta, en la funda del móvil y en la pared, ¿por qué no en la muñeca? Pintamos relojes a mano para que cada uno cuente una historia.",
+      "Nanudi nació de una idea sencilla: si llevas tu anime favorito en la camiseta, en la funda del móvil y en la pared, ¿por qué no en la muñeca? Hacemos relojes con esferas impresas para que cada uno cuente una historia.",
     blocks: [
       {
         title: "Del dibujo al reloj",
         sub: "Quiénes somos",
         text: [
-          "Somos un pequeño taller de ilustradores y amantes de los relojes. Empezamos pintando esferas para nosotros y nuestros amigos, y un día nos dimos cuenta de que no queríamos parar.",
-          "Hoy pintamos cada reloj Nanudi a mano, uno a uno, con la misma paciencia del primer día.",
+          "Somos un pequeño taller de amantes de la ilustración y de los relojes. Empezamos diseñando esferas para nosotros y nuestros amigos, y un día nos dimos cuenta de que no queríamos parar.",
+          "Hoy preparamos cada reloj Nanudi con la misma paciencia del primer día.",
         ],
       },
       {
@@ -336,7 +336,7 @@ export const es = {
         title: "Cómo trabajamos",
         sub: "Nuestro proceso",
         text: [
-          "Abrimos relojes nuevos, sacamos la esfera y la pintamos con acrílicos de artista y pinceles finísimos, bajo lupa y capa a capa.",
+          "Abrimos relojes nuevos, sacamos la esfera y le ponemos nuestro diseño, impreso a su tamaño exacto y revisado con lupa.",
           "Después la sellamos con barniz UV, montamos el reloj y lo probamos durante 24 horas. Solo entonces sale del taller.",
         ],
       },
@@ -352,7 +352,7 @@ export const es = {
         title: "Hecho para durar",
         sub: "En qué creemos",
         text: [
-          "Preferimos pintar menos relojes y hacerlo bien. Usamos materiales que aguantan el día a día y revisamos cada pieza antes de enviarla.",
+          "Preferimos hacer menos relojes y hacerlos bien. Usamos materiales que aguantan el día a día y revisamos cada pieza antes de enviarla.",
           "Si algo no está perfecto, lo arreglamos. Así de sencillo.",
         ],
       },
@@ -363,15 +363,15 @@ export const es = {
     pillarsTitle: "Nuestros pilares",
     pillarsSub: "Nuestra forma de ser",
     pillars: [
-      { icon: "heart", title: "Corazón otaku", text: "Pintamos lo que nos apasiona, y se nota en cada detalle." },
-      { icon: "check", title: "Pincel paciente", text: "Sin prisas: cada capa se seca antes de pintar la siguiente." },
+      { icon: "heart", title: "Corazón otaku", text: "Diseñamos lo que nos apasiona, y se nota en cada detalle." },
+      { icon: "check", title: "Paciencia", text: "Sin prisas: cuidamos cada detalle antes de dar un reloj por terminado." },
       { icon: "check", title: "Cada pieza cuenta", text: "Revisamos todos los relojes con lupa antes de enviarlos." },
       { icon: "check", title: "Nada de relojes grises", text: "Color, personalidad y una historia en cada esfera." },
       { icon: "check", title: "Calidad que dura", text: "Barniz UV, cristal endurecido y acero inoxidable." },
       { icon: "check", title: "Siempre aprendiendo", text: "Cada encargo nos empuja a probar técnicas nuevas." },
     ],
     discoverTitle: "Descubre Nanudi",
-    discoverSub: "Relojes pintados a mano, correas y estuches",
+    discoverSub: "Relojes ilustrados, correas y estuches",
     discoverText: "Cada diseño empieza con una historia. Encuentra la tuya entre nuestras colecciones o pídenos una a medida.",
   },
 
@@ -389,9 +389,9 @@ export const es = {
       { icon: "chat", title: "WhatsApp", text: "Escríbenos cuando quieras al {phone} y mándanos fotos de tu idea." },
     ],
     studioTitle: "NUESTRO TALLER",
-    studioText: "Pintamos cada reloj a mano en nuestro pequeño taller. Aún no tenemos tienda física, pero puedes ver todo el proceso en nuestras redes.",
+    studioText: "Preparamos cada reloj en nuestro pequeño taller. Aún no tenemos tienda física, pero puedes ver todo el proceso en nuestras redes.",
     studioWhereLabel: "Dónde estamos",
-    studioWhere: "Hecho a mano en España · Envíos a toda la UE",
+    studioWhere: "Desde España · Envíos a toda la UE",
     studioHoursLabel: "Horario de atención",
     studioHours: "De lunes a viernes, de 10:00 a 18:00",
     studioWhatsapp: "Escríbenos por WhatsApp",
@@ -421,8 +421,8 @@ export const es = {
         sub: "Antes y después de comprar.",
         items: [
           ["No he recibido la confirmación del pedido. ¿Qué hago?", "Revisa la carpeta de spam. Si en una hora no ha llegado, escríbenos con tu nombre y el email que usaste y lo comprobamos."],
-          ["¿Cuánto tarda en prepararse mi pedido?", "Pintamos cada reloj después de tu compra. Tarda entre 5 y 7 días laborables en salir del taller. Los diseños a medida tardan de 2 a 3 semanas."],
-          ["¿Puedo cambiar o cancelar mi pedido?", "Sí, mientras no hayamos empezado a pintarlo. Escríbenos cuanto antes y lo gestionamos."],
+          ["¿Cuánto tarda en prepararse mi pedido?", "Preparamos cada reloj después de tu compra. Tarda entre 5 y 7 días laborables en salir del taller. Los diseños a medida tardan de 2 a 3 semanas."],
+          ["¿Puedo cambiar o cancelar mi pedido?", "Sí, mientras no hayamos empezado a prepararlo. Escríbenos cuanto antes y lo gestionamos."],
           ["¿Cómo sigo mi pedido?", "Cuando sale del taller te enviamos un email con el número de seguimiento."],
           ["¿Puedo usar un código de descuento?", "Sí: en la página de pago verás el campo para añadir tu código."],
         ],
@@ -452,8 +452,8 @@ export const es = {
         sub: "Si algo no está bien.",
         items: [
           ["¿Puedo devolver un reloj?", "Sí, tienes 14 días desde la entrega para devolver piezas no personalizadas, sin usar y en su caja."],
-          ["¿Y los diseños a medida?", "Los relojes a medida se pintan solo para ti, así que no admiten devolución. Si algo no está bien, lo arreglamos."],
-          ["¿Tienen garantía?", "Sí: 2 años de garantía en el movimiento. La pintura está cubierta frente a defectos de fabricación."],
+          ["¿Y los diseños a medida?", "Los relojes a medida se hacen solo para ti, así que no admiten devolución. Si algo no está bien, lo arreglamos."],
+          ["¿Tienen garantía?", "Sí: 2 años de garantía en el movimiento. La impresión de la esfera está cubierta frente a defectos de fabricación."],
           ["Mi reloj ha llegado dañado. ¿Qué hago?", "Escríbenos con fotos en las primeras 48 horas y te enviamos uno nuevo o lo reparamos sin coste."],
         ],
       },
@@ -462,8 +462,8 @@ export const es = {
         sub: "Cómo funciona un encargo.",
         items: [
           ["¿Necesito tener un diseño?", "No. Con una idea, unas fotos o un personaje basta: nosotros hacemos el diseño."],
-          ["¿Puedo ver el diseño antes de que lo pintéis?", "Sí. Te enviamos el boceto y no pintamos nada hasta que lo apruebas."],
-          ["¿Pintáis personajes con derechos de autor?", "Pintamos diseños originales inspirados en el anime. No reproducimos personajes ni logotipos protegidos sin permiso."],
+          ["¿Puedo ver el diseño antes de que lo imprimáis?", "Sí. Te enviamos el boceto y no imprimimos nada hasta que lo apruebas."],
+          ["¿Hacéis personajes con derechos de autor?", "Hacemos diseños originales inspirados en el anime. No reproducimos personajes ni logotipos protegidos sin permiso."],
           ["¿Puedo enviar mi propio reloj?", "En algunos casos sí. Cuéntanos el modelo en el formulario y te decimos si es posible."],
         ],
       },
@@ -498,8 +498,8 @@ export const es = {
     copyLink: "Copiar enlace",
     promoKicker: "Colección",
     bespokeKicker: "Nanudi a medida",
-    bespokeTitle: "Tu idea, nuestro pincel",
-    bespokeText: "Relojes pintados a mano que cuentan tu historia.",
+    bespokeTitle: "Tu idea, nuestro diseño",
+    bespokeText: "Relojes ilustrados que cuentan tu historia.",
     bespokeCta: "Saber más",
     clubKicker: "Comunidad",
     clubTitle: "Únete al club Nanudi",
