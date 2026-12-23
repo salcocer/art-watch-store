@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { localePath, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/es";
-import type { StoreSettings } from "@/lib/store";
+import { hasProfile, type StoreSettings } from "@/lib/store";
 import { NewsletterForm } from "./forms";
 import { Icon, PaymentIcons } from "./icons";
 
@@ -84,7 +84,9 @@ export function Footer({ t, lang, store: STORE }: { t: Dict; lang: Locale; store
           <a href={STORE.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="instagram" size={18} /></a>
           <a href={STORE.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"><Icon name="facebook" size={18} /></a>
           <a href={STORE.tiktok} target="_blank" rel="noreferrer" aria-label="TikTok"><Icon name="tiktok" size={18} /></a>
-          <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={18} /></a>
+          {hasProfile(STORE.youtube, "https://www.youtube.com") && (
+            <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={18} /></a>
+          )}
         </div>
       </div>
     </footer>

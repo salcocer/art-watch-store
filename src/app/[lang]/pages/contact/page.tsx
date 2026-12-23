@@ -6,6 +6,7 @@ import { Media } from "@/components/media";
 import { localePath } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
 import { getStoreSettings } from "@/lib/catalog-server";
+import { hasProfile } from "@/lib/store";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDict();
@@ -74,7 +75,9 @@ export default async function ContactPage() {
             <a href={STORE.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="instagram" size={32} /></a>
             <a href={STORE.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"><Icon name="facebook" size={32} /></a>
             <a href={STORE.tiktok} target="_blank" rel="noreferrer" aria-label="TikTok"><Icon name="tiktok" size={32} /></a>
-            <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={32} /></a>
+            {hasProfile(STORE.youtube, "https://www.youtube.com") && (
+              <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={32} /></a>
+            )}
           </div>
         </div>
       </section>

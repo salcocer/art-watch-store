@@ -54,6 +54,13 @@ export const STORE: StoreSettings = {
   stages: ["Cola", "Diseño", "Pintura", "Barniz y secado", "Prueba 24 h", "Empaquetado"],
 };
 
+/** True when a social link is a real profile: not empty and not the network's home page. */
+export function hasProfile(url: string | undefined, homePage: string) {
+  const clean = (u: string) => u.trim().replace(/\/+$/, "").toLowerCase();
+  const u = clean(url ?? "");
+  return u !== "" && u !== clean(homePage);
+}
+
 /** "5 a 7 días laborables" / "5 to 7 business days". */
 export function buildDaysText(s: Pick<StoreSettings, "buildDaysMin" | "buildDaysMax">, lang: Locale) {
   return lang === "es" ? `${s.buildDaysMin} a ${s.buildDaysMax} días laborables` : `${s.buildDaysMin} to ${s.buildDaysMax} business days`;
