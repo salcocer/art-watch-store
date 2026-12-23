@@ -82,6 +82,7 @@ export function Footer({ t, lang, store: STORE }: { t: Dict; lang: Locale; store
         <Link href={p("/policies/terms-of-service")}>{f.legal}</Link>
         <div className="footer-social">
           <a href={STORE.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="instagram" size={18} /></a>
+          <a href={STORE.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"><Icon name="facebook" size={18} /></a>
           <a href={STORE.tiktok} target="_blank" rel="noreferrer" aria-label="TikTok"><Icon name="tiktok" size={18} /></a>
           <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={18} /></a>
         </div>

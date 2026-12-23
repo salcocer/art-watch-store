@@ -12,6 +12,7 @@ export interface StoreSettings {
   /** International format, digits only. */
   whatsapp: string;
   instagram: string;
+  facebook: string;
   tiktok: string;
   youtube: string;
   company: string;
@@ -37,8 +38,9 @@ export const STORE: StoreSettings = {
   bespokeEmail: "team@nanudi.es",
   // Placeholder: your WhatsApp number in international format, digits only.
   whatsapp: "34600000000",
-  instagram: "https://www.instagram.com/",
-  tiktok: "https://www.tiktok.com/",
+  instagram: "https://www.instagram.com/nanudi_shop/",
+  facebook: "https://www.facebook.com/profile.php?id=61597323325383",
+  tiktok: "https://www.tiktok.com/@nanudi_shop",
   youtube: "https://www.youtube.com/",
   company: "Nanudi",
   city: { es: "Desde España", en: "From Spain" },

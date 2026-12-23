@@ -72,6 +72,7 @@ export default async function ContactPage() {
           <h3>{c.follow}</h3>
           <div>
             <a href={STORE.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="instagram" size={32} /></a>
+            <a href={STORE.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"><Icon name="facebook" size={32} /></a>
             <a href={STORE.tiktok} target="_blank" rel="noreferrer" aria-label="TikTok"><Icon name="tiktok" size={32} /></a>
             <a href={STORE.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={32} /></a>
           </div>

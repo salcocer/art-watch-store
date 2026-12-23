@@ -27,6 +27,7 @@ export async function saveStore(_: ActionResult, form: FormData): Promise<Action
     bespokeEmail: text(form, "bespokeEmail") || text(form, "email"),
     whatsapp: text(form, "whatsapp").replace(/\D/g, ""),
     instagram: text(form, "instagram"),
+    facebook: text(form, "facebook"),
     tiktok: text(form, "tiktok"),
     youtube: text(form, "youtube"),
     city: { es: text(form, "city_es"), en: text(form, "city_en") },

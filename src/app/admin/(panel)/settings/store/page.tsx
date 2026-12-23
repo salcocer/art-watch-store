@@ -62,6 +62,10 @@ export default async function StoreSettingsPage() {
                 <input name="instagram" defaultValue={s.instagram} />
               </label>
               <label className="a-field">
+                <span>Facebook</span>
+                <input name="facebook" defaultValue={s.facebook} />
+              </label>
+              <label className="a-field">
                 <span>TikTok</span>
                 <input name="tiktok" defaultValue={s.tiktok} />
               </label>
