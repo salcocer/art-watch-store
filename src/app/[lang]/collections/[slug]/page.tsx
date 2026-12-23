@@ -23,9 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const PRICE: Record<string, (p: Product) => boolean> = {
-  under100: (p) => p.price < 100,
-  "100to150": (p) => p.price >= 100 && p.price <= 150,
-  over150: (p) => p.price > 150,
+  under35: (p) => p.price < 35,
+  "35to45": (p) => p.price >= 35 && p.price <= 45,
+  over45: (p) => p.price > 45,
 };
 
 export default async function CollectionPage({ params, searchParams }: Props) {

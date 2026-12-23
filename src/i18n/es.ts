@@ -12,7 +12,7 @@ export const es = {
     nav: {
       gifts: "Regalos",
       watches: "Relojes",
-      collections: "Colecciones",
+      collections: "Relojes",
       accessories: "Accesorios",
       bespoke: "A medida",
       blog: "Blog",
@@ -91,7 +91,7 @@ export const es = {
       thanks: "¡Bienvenido a la familia! Revisa tu correo.",
     },
     filters: {
-      theme: "Colección",
+      theme: "Estilo",
       type: "Tipo",
       price: "Precio",
       availability: "Disponibilidad",
@@ -107,7 +107,7 @@ export const es = {
         priceDesc: "Precio: mayor a menor",
         az: "Alfabéticamente, A-Z",
       },
-      priceRanges: { under100: "Menos de 100 €", "100to150": "100 € – 150 €", over150: "Más de 150 €" },
+      priceRanges: { under35: "Menos de 35 €", "35to45": "35 € – 45 €", over45: "Más de 45 €" },
     },
     slideshow: { prev: "Diapositiva anterior", next: "Diapositiva siguiente", pause: "Pausar", play: "Reproducir", slide: "Diapositiva {n} de {total}" },
     carousel: { prev: "Anterior", next: "Siguiente" },

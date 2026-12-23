@@ -12,7 +12,7 @@ export const en: Dict = {
     nav: {
       gifts: "Gift Season",
       watches: "Watches",
-      collections: "Collections",
+      collections: "Watches",
       accessories: "Accessories",
       bespoke: "Bespoke",
       blog: "Blog",
@@ -91,7 +91,7 @@ export const en: Dict = {
       thanks: "Welcome to the family! Check your inbox.",
     },
     filters: {
-      theme: "Collection",
+      theme: "Style",
       type: "Type",
       price: "Price",
       availability: "Availability",
@@ -107,7 +107,7 @@ export const en: Dict = {
         priceDesc: "Price, high to low",
         az: "Alphabetically, A-Z",
       },
-      priceRanges: { under100: "Under €100", "100to150": "€100 – €150", over150: "Over €150" },
+      priceRanges: { under35: "Under €35", "35to45": "€35 – €45", over45: "Over €45" },
     },
     slideshow: { prev: "Previous slide", next: "Next slide", pause: "Pause slideshow", play: "Play slideshow", slide: "Slide {n} of {total}" },
     carousel: { prev: "Previous", next: "Next" },
