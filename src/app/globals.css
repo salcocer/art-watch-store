@@ -995,10 +995,10 @@ body:has(.home-no-hero) .header-overlay {
   height: 74%;
 }
 
-/* Any screen narrower than the 16:9 photo crops its sides; --hero-x keeps the
-   watch in view (product banners put it on the right). */
-.hero .media-img {
-  object-position: var(--hero-x, 50%) 50%;
+/* Any screen narrower than the 16:9 photo crops its sides; product banners put
+   the watch on the right, so keep that side. */
+.hero-product .media-img {
+  object-position: 94% 50%;
 }
 
 .hero-shade {
@@ -1089,11 +1089,43 @@ body:has(.home-no-hero) .header-overlay {
 }
 
 /* Phones and tablets held upright: the wide photos are cropped to their subject,
-   and the slide leaves a peek of the page below. */
+   and the slide leaves a peek of the page below. No taller than 140vw, so at
+   least 40% of the photo's width shows and a whole watch (up to 36%) fits. */
 @media (orientation: portrait) and (max-width: 1100px) {
   .hero {
-    height: 86svh;
-    min-height: 520px;
+    height: min(86svh, 140vw);
+    min-height: 0;
+  }
+
+  /* Product banners have the watch centred 77% of the way across: put that
+     point mid-screen, whatever the screen's shape. */
+  .hero-product {
+    container-type: size;
+  }
+
+  .hero-product .media-img {
+    /* The photo is 177.8cqh wide; 77% of that is 136.9cqh. */
+    object-position: clamp(100cqw - 177.8cqh, 50cqw - 136.9cqh, 0px) 50%;
+  }
+
+  /* Keep the title and button below the watch face. */
+  .hero-product .hero-copy {
+    bottom: 44px;
+  }
+
+  .hero-product .hero-eyebrow {
+    margin-bottom: 2px;
+    font-size: 14px;
+  }
+
+  .hero-product .hero-title {
+    margin-bottom: 10px;
+    font-size: 26px;
+  }
+
+  .hero-product .hero-copy .btn {
+    padding: 10px 18px;
+    font-size: 13px;
   }
 
   .hero-shade {
@@ -1434,14 +1466,11 @@ body:has(.home-no-hero) .header-overlay {
 }
 
 .card-alt {
+  display: none;
   position: absolute;
   inset: 0;
   opacity: 0;
   transition: opacity 0.4s ease-out;
-}
-
-.card:hover .card-alt {
-  opacity: 1;
 }
 
 .card-quick {
@@ -1465,10 +1494,33 @@ body:has(.home-no-hero) .header-overlay {
     transform 0.25s;
 }
 
-.card:hover .card-quick,
 .card-quick:focus-visible {
   opacity: 1;
   transform: none;
+}
+
+/* The second photo on hover is for mice only: on touch screens a hover rule
+   sticks after a tap or a swipe, and the first tap would no longer open the product. */
+@media (hover: hover) and (pointer: fine) {
+  .card-alt {
+    display: block;
+  }
+
+  .card:hover .card-alt {
+    opacity: 1;
+  }
+
+  .card:hover .card-quick {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media not all and (hover: hover) and (pointer: fine) {
+  .card-quick {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .card-body {

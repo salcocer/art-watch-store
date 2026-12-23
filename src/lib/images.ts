@@ -38,6 +38,7 @@ export function carouselSizes(per: number) {
 /**
  * The `sizes` of a full-screen slideshow photo. It covers the slide, so on
  * screens narrower than 16:9 it's shown wider than the screen: 16/9 of the
- * slide's height (86svh on portrait tablets and phones, full height otherwise).
+ * slide's height (at most 140vw on portrait tablets and phones, so 250vw wide;
+ * full height otherwise).
  */
-export const HERO_SIZES = "(orientation: portrait) and (max-width: 1100px) 153vh, (max-aspect-ratio: 16/9) 178vh, 100vw";
+export const HERO_SIZES = "(orientation: portrait) and (max-width: 1100px) 250vw, (max-aspect-ratio: 16/9) 178vh, 100vw";
