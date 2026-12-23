@@ -423,7 +423,7 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Inicio | `/admin` | Today: what to paint, what's late, what to ship, unanswered commissions and messages, low stock; sales and the EU VAT threshold for the owner |
 | Pedidos | `/admin/orders` | Orders: production stage, assignee, finished-watch photo (emailed with "listo"), tracking number (emails the customer), packing slip, refunds, notes, history |
 | Producción | `/admin/production` | Drag orders between stages (arrows on a phone). Red is late, amber due within 2 days |
-| Productos | `/admin/products` | Everything the shop sells; saving updates the shop at once. **Nuevo producto** starts from a picture and makes the watch's five photos; a watch's page remakes them and creates social media content |
+| Productos | `/admin/products` | Everything the shop sells; saving updates the shop at once. **Nuevo producto** starts from a picture and makes the watch's five photos; a watch's page remakes them and creates social media content. A product that never had an order can be deleted at the bottom of its page (one with orders can only be archived) |
 | Colecciones | `/admin/collections` | Collections and their banners |
 | Stock y materiales | `/admin/stock` | Held pieces, adjustments with a reason, materials (base watches, straps, boxes) deducted on each sale |
 | Encargos | `/admin/commissions` | Quote → deposit → sketch → approval → balance → ship |

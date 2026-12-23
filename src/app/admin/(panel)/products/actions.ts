@@ -9,6 +9,7 @@ import { chunk, runBatch } from "@/db/batch";
 import { orderItems, productMaterials, products, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
+import { deleteUnsoldProduct } from "@/lib/admin/delete-product";
 import { isOurUpload } from "@/lib/admin/storage";
 import { isPhotoSlot, PHOTO_SLOTS, sortPhotos } from "@/lib/photo-slots";
 import { CATALOG_TAG } from "@/lib/catalog-server";
@@ -259,6 +260,22 @@ export async function duplicateProduct(form: FormData) {
   await audit(admin.id, "product.create", { type: "product", id: copy }, { from: slug });
   refresh();
   redirect(`/admin/products/${copy}`);
+}
+
+/** Deletes a product that never had an order (the rest can only be archived). */
+export async function deleteProduct(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("products");
+  const slug = t(form, "slug");
+  if (form.get("confirm") !== "on") return { error: "Marca la casilla para confirmar." };
+  const result = await deleteUnsoldProduct(await getDb(), slug);
+  if (!result.ok) {
+    if (result.reason === "missing") return { error: "El producto ya no existe." };
+    if (result.reason === "ordered") return { error: "Este producto tiene pedidos y no se puede eliminar. Puedes archivarlo." };
+    return { error: "Alguien lo está pagando ahora mismo. Vuelve a intentarlo dentro de una hora." };
+  }
+  await audit(admin.id, "product.delete", { type: "product", id: slug }, { name: result.name });
+  refresh();
+  redirect("/admin/products");
 }
 
 /** The eye button in the product list: published ↔ draft. Archived products are left alone. */
