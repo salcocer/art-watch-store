@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/admin/action-form";
 import { Card } from "@/components/admin/ui";
 import type { products } from "@/db/schema";
-import { BASE_MODELS } from "@/lib/admin/mockup";
+import { MATERIALS } from "@/lib/admin/studio/bases";
 import { saveProduct } from "./actions";
 
 type Product = typeof products.$inferSelect;
@@ -174,8 +174,8 @@ export function ProductForm({ product, themes, readOnly }: { product?: Product; 
                 <span>Reloj base</span>
                 <select name="baseModel" defaultValue={p?.baseModel ?? ""}>
                   <option value="">—</option>
-                  {BASE_MODELS.map((m) => (
-                    <option key={m.value} value={m.value}>
+                  {Object.entries(MATERIALS).map(([value, m]) => (
+                    <option key={value} value={value}>
                       {m.label}
                     </option>
                   ))}

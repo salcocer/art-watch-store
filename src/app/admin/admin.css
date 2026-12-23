@@ -367,6 +367,71 @@ p {
   font-weight: 600;
 }
 
+/* ── Studio: a watch from a picture ── */
+
+.a-drop {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  padding: 18px;
+  border: 2px dashed var(--a-line);
+  border-radius: var(--a-radius);
+  cursor: pointer;
+  font-weight: 600;
+  text-align: center;
+}
+
+.a-drop.is-over,
+.a-drop:hover {
+  border-color: var(--a-orange);
+}
+
+.a-drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.a-watches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  max-width: 760px;
+}
+
+.a-watch {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid var(--a-line);
+  border-radius: var(--a-radius);
+  font-weight: 600;
+}
+
+.a-watch.is-chosen {
+  border-color: var(--a-orange);
+}
+
+.a-watch canvas {
+  width: 100%;
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.a-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.a-shots img {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--a-line);
+}
+
 /* ── Tables ── */
 
 .a-table-wrap {

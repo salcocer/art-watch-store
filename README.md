@@ -174,8 +174,8 @@ src/
 ├── lib/                         Server and shared logic (catalog, cart, stripe, orders, mail, rate limits…); admin/ for sessions, permissions, crypto, storage, notifications
 └── proxy.ts                     Runs before every page: languages, admin redirect
 drizzle/                         SQL migrations + journal
-scripts/                         test-server.mjs, check-deploy-env.mjs, embed-mockup-photos.mjs
-assets/mockups/                  Base watch photos and dial outline for the mockup generator
+scripts/                         test-server.mjs, check-deploy-env.mjs
+public/estudio/                  Base watch photos, lettering, fonts and songs for the admin's studio
 wrangler.jsonc                   The Worker: bindings, variables, Cron Trigger
 open-next.config.ts              Next's cache on Cloudflare (R2, D1, Durable Object)
 custom-worker.ts                 OpenNext's Worker + the daily Cron Trigger
@@ -423,7 +423,7 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Inicio | `/admin` | Today: what to paint, what's late, what to ship, unanswered commissions and messages, low stock; sales and the EU VAT threshold for the owner |
 | Pedidos | `/admin/orders` | Orders: production stage, assignee, finished-watch photo (emailed with "listo"), tracking number (emails the customer), packing slip, refunds, notes, history |
 | Producción | `/admin/production` | Drag orders between stages (arrows on a phone). Red is late, amber due within 2 days |
-| Productos | `/admin/products` | Everything the shop sells; saving updates the shop at once. **Generar foto** places a dial artwork on a base watch |
+| Productos | `/admin/products` | Everything the shop sells; saving updates the shop at once. **Nuevo producto** starts from a picture and makes the watch's five photos; a watch's page remakes them and creates social media content |
 | Colecciones | `/admin/collections` | Collections and their banners |
 | Stock y materiales | `/admin/stock` | Held pieces, adjustments with a reason, materials (base watches, straps, boxes) deducted on each sale |
 | Encargos | `/admin/commissions` | Quote → deposit → sketch → approval → balance → ship |
@@ -475,7 +475,13 @@ flowchart LR
 
 Images only, 4 MB max. Don't use the bucket's `r2.dev` address in production: it's rate-limited.
 
-**Products have five photo slots** (`src/lib/photo-slots.ts`): 1. carousel (the main photo in listings and searches), 2. the watch, front on, 3. the background artwork on the dial, 4. on the wrist, 5. on the wrist from another angle. Upload them in Productos → Fotos (resized to 2000 × 2000), or generate one with **Generar foto con un reloj base**: the mockup is drawn in the admin's browser on a `<canvas>` (`src/lib/admin/mockup.ts`) from the base photos in `assets/mockups/`, which are embedded in the app and served to signed-in admins only. After changing one, run `node scripts/embed-mockup-photos.mjs`. Those base photos are other sellers' listing photos: fine for mockups, not as product photos.
+**Products have five photo slots** (`src/lib/photo-slots.ts`): 1. carousel (the main photo in listings and searches), 2. the watch, front on, 3. the background artwork on the dial, 4. on the wrist, 5. on the wrist from another angle. Upload them in Productos → Fotos (resized to 2000 × 2000). Or let the studio make all five from the dial's picture (below).
+
+**The studio** (`src/lib/admin/studio/`) runs in the admin's browser: nothing is sent to an outside service and there is no cost per use.
+- **Productos → Nuevo producto** takes a picture, shows it on the leather and the steel watch, and **Crear reloj** saves a draft with its five photos (banner 2560 × 1440, the rest 2000 × 2000). A watch's page remakes them, asking before replacing.
+- **Descargar esfera para imprimir**: 4000 px PNG with markers, NANUDI and the drilling cross, tagged to print at 34 or 38 mm.
+- **Contenido para redes** (a watch's page): a ZIP with two 1080 × 1920 reels with music (H.264 + AAC), a six-image carousel and the post texts, made from the watch's photos, name and price. MP4 needs H.264 encoding in the browser (Chrome, Edge); AAC falls back to a WebAssembly encoder.
+- Its base photos, fonts and songs are in `public/estudio/` (licences beside them); only the admin pages load them. Where the dial and hands go on each base photo is in `bases.ts`: measure again if a photo changes. The songs are original and free to use in ads (`public/estudio/musica/LICENCIA.txt`).
 
 ### Photo sizes
 
@@ -584,7 +590,7 @@ Secrets from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
 |---|---|---|---|
 | Unit | `npm test` | 62 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, encryption, validation, collection rules, upload addresses |
 | Smoke | `npm run test:smoke` | 27 | Over HTTP: every sitemap page in both languages, 404s, redirects, security headers, SEO files, image optimisation, admin redirects, every public API, webhook signatures, the daily job |
-| Browser | `npm run test:e2e` | 15 | Chromium, desktop and phone: cart to payment page, English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a mockup |
+| Browser | `npm run test:e2e` | 15 | Chromium, desktop and phone: cart to payment page, English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a watch created from a picture |
 
 ```sh
 npm test                              # unit tests, a few seconds

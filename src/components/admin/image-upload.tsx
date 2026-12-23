@@ -18,9 +18,9 @@ async function shrink(file: File, max = 2400): Promise<Blob> {
   }
 }
 
-export async function uploadImage(file: File, purpose: string) {
+export async function uploadImage(file: File, purpose: string, max?: number) {
   const body = new FormData();
-  body.set("file", await shrink(file), "upload.jpg");
+  body.set("file", await shrink(file, max), "upload.jpg");
   body.set("purpose", purpose);
   const res = await fetch("/api/admin/upload", { method: "POST", body });
   const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };

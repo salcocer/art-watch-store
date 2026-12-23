@@ -2,14 +2,18 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SocialStudio } from "@/components/admin/studio/social";
 import { Card, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import { collections, orderItems, orders, products, stockMovements } from "@/db/schema";
 import { can, requireAdmin } from "@/lib/admin/dal";
 import { dateTime, eur, orderNumber } from "@/lib/admin/format";
+import { MATERIALS } from "@/lib/admin/studio/bases";
+import { sameOriginUpload } from "@/lib/uploads";
 import { duplicateProduct } from "../actions";
 import { ProductForm } from "../product-form";
-import { MockupMaker, PhotoManager } from "./photos";
+import { PhotoManager } from "./photos";
+import { PhotoStudio } from "./studio";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ created?: string }> };
 
@@ -38,6 +42,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
   ]);
   const themes = cols.filter((c) => c.rule.type === "theme").map((c) => ({ slug: c.slug, title: c.title.es }));
   const { created } = await searchParams;
+  const photo = (slot: string) => {
+    const url = p.photos.find((x) => x.slot === slot)?.url;
+    return url && sameOriginUpload(url);
+  };
+  const material = p.baseModel === "steel" ? "steel" : "leather";
 
   return (
     <>
@@ -57,11 +66,25 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <PhotoManager slug={p.slug} photos={p.photos} />
           </Card>
           {p.kind === "watch" && (
-            <Card title="Generar foto con un reloj base">
-              <MockupMaker slug={p.slug} defaultModel={p.baseModel} />
+            <Card title="Generar las 5 fotos">
+              <PhotoStudio slug={p.slug} defaultModel={p.baseModel} background={photo("background")} hasPhotos={p.photos.some((x) => x.slot)} />
             </Card>
           )}
         </div>
+        {p.kind === "watch" && (
+          <Card title="Contenido para redes">
+            <SocialStudio
+              watch={{
+                slug: p.slug,
+                name: p.name,
+                price: eur(p.priceCents),
+                strap: MATERIALS[material].strap,
+                steel: material === "steel",
+                photos: { watch: photo("watch"), background: photo("background"), wrist: photo("wrist"), wrist2: photo("wrist2") },
+              }}
+            />
+          </Card>
+        )}
         <ProductForm product={p} themes={themes} readOnly={!editor} />
         <div className="a-grid a-grid-2">
           <Card title="Últimas ventas">

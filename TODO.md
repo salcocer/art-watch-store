@@ -84,7 +84,7 @@ The site's email is on **nanudi.es** (2026-12-16): `team@nanudi.es` is the shop'
 - [ ] **Aviso legal** (`/policies/legal-notice`): fill in the owner's name, NIF and address (Contenido → Páginas legales). Spanish law (LSSI) requires them.
 - [ ] **Legal pages** (shipping, returns, terms, privacy, Aviso legal) are templates: have them reviewed.
 - [ ] **Products:** final names, prices and stock for every watch. Publish or keep as draft the one unpublished product (Aozora).
-- [ ] **Real photos** of the real watches (Productos → Fotos), collections, hero slides and page headers. The base watch photos in `assets/mockups/` are other sellers' photos: fine for mockups only.
+- [ ] **Real photos** of the real watches (Productos → Fotos), collections, hero slides and page headers. The studio's photos (Productos → Nuevo producto) are mockups until then.
 - [ ] **Store details** (Ajustes → Tienda): WhatsApp number, Instagram, TikTok and YouTube links, production stages.
 - [ ] **Bespoke gallery:** real examples with photos, or remove them.
 - [ ] **Materials:** add base watches, straps and boxes in Stock y materiales and link them to products, so they're deducted on each sale.

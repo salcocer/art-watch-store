@@ -8,6 +8,7 @@ import { jsonError } from "@/lib/http";
 
 const NEEDS: Record<Purpose, Permission[]> = {
   product: ["products", "products.photos"],
+  carousel: ["products", "products.photos"],
   artwork: ["products", "products.photos"],
   finished: ["production"],
   sketch: ["commissions"],

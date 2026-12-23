@@ -79,28 +79,20 @@ test("uploads a product photo that then shows on the shop", async () => {
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 });
 
-test("makes a mockup in the browser and adds it as a photo", async () => {
+test("creates a draft watch with its five photos from a picture", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
-  const shop = await context.newPage();
-  const slug = await openBuyableProduct(shop);
-  await shop.close();
+  const name = `Prueba estudio ${Date.now()}`;
+  await page.goto("/admin/products/new");
+  await page.getByLabel("Imagen de la esfera").setInputFiles("public/images/products/sora/ilustracion.jpg");
+  await page.getByRole("radio", { name: /Acero/ }).check();
+  await expect(page.getByLabel("Precio (€, IVA incluido)")).toHaveValue("39.99");
+  await page.getByLabel("Nombre").fill(name);
+  await page.getByRole("button", { name: "Crear reloj" }).click();
+  await expect(page.getByText("guardado como borrador")).toBeVisible({ timeout: 60_000 });
 
-  await page.goto(`/admin/products/${slug}`);
-  const before = await page.locator(".a-photo img").count();
-  // The dial artwork: any image will do.
-  const artwork = page.waitForResponse((r) => r.url().endsWith("/api/admin/upload"));
-  await page.locator("label", { hasText: "Subir ilustración" }).locator('input[type="file"]').setInputFiles("public/images/products/sora/ilustracion.jpg");
-  expect((await artwork).status()).toBe(200);
-
-  await page.getByRole("button", { name: "Vista previa" }).click();
-  const preview = page.getByAltText("Vista previa");
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  expect(await preview.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([2000, 2000]);
-
-  const saved = page.waitForResponse((r) => r.url().endsWith("/api/admin/upload"));
-  await page.getByRole("button", { name: "Añadir como foto" }).click();
-  expect((await saved).status()).toBe(200);
-  await expect(page.locator(".a-photo img")).toHaveCount(before + 1);
+  await page.getByRole("link", { name: "Ver la ficha" }).click();
+  await expect(page.locator(".a-slot img")).toHaveCount(5);
+  await expect(page.locator('select[name="status"]')).toHaveValue("draft");
 });
 
 test("edits, photographs and hides home page sections", async () => {

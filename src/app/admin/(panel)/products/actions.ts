@@ -10,7 +10,7 @@ import { orderItems, productMaterials, products, stockMovements, stockReservatio
 import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { isOurUpload } from "@/lib/admin/storage";
-import { isPhotoSlot, sortPhotos } from "@/lib/photo-slots";
+import { isPhotoSlot, PHOTO_SLOTS, sortPhotos } from "@/lib/photo-slots";
 import { CATALOG_TAG } from "@/lib/catalog-server";
 
 const t = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -121,6 +121,74 @@ export async function saveProduct(_: ActionResult, form: FormData): Promise<Acti
   await audit(admin.id, "product.create", { type: "product", id: slug });
   refresh(slug);
   redirect(`/admin/products/${slug}?created=1`);
+}
+
+/** «Nuevo reloj» from a picture: a draft with its five photos already in place. */
+export async function createWatch(form: FormData): Promise<{ slug: string } | { error: string }> {
+  const admin = await requirePermission("products");
+  const name = t(form, "name");
+  const base = slugify(name);
+  const price = cents(t(form, "price"));
+  const material = t(form, "baseModel");
+  if (!base) return { error: "El nombre necesita al menos una letra o un número." };
+  if (price == null || !(price > 0)) return { error: "Escribe un precio mayor que 0." };
+  if (!t(form, "tagline_es") || !t(form, "description_es")) return { error: "Escribe al menos el lema y la descripción en español." };
+  if (material !== "leather" && material !== "steel") return { error: "Elige cuero o acero." };
+  const photos = photoSet(form);
+  if (photos.length !== PHOTO_SLOTS.length) return { error: "Faltan fotos. Vuelve a pulsar «Crear reloj»." };
+
+  const db = await getDb();
+  let slug = base;
+  for (let n = 2; (await db.select({ id: products.id }).from(products).where(eq(products.slug, slug))).length; n++) slug = `${base}-${n}`;
+  const colors = t(form, "art").split(",").filter((c) => /^#[0-9a-f]{6}$/.test(c));
+  await db.insert(products).values({
+    slug,
+    name,
+    kind: "watch",
+    theme: t(form, "theme") || null,
+    priceCents: price,
+    tagline: { es: t(form, "tagline_es"), en: t(form, "tagline_en") || t(form, "tagline_es") },
+    description: { es: t(form, "description_es"), en: t(form, "description_en") || t(form, "description_es") },
+    photos,
+    art: { pattern: "speedlines", colors: colors.length === 3 ? (colors as [string, string, string]) : ["#ffd23f", "#f16235", "#1a0f0a"], finish: "steel" },
+    baseModel: material,
+    rights: { source: (t(form, "rights_source") || "unknown") as Rights["source"] },
+    status: "draft",
+  });
+  await audit(admin.id, "product.create", { type: "product", id: slug });
+  refresh(slug);
+  return { slug };
+}
+
+/** The five generated photos sent with a form, in slot order. */
+function photoSet(form: FormData): Photo[] {
+  return PHOTO_SLOTS.flatMap(({ key }) => {
+    const url = t(form, `photo_${key}`);
+    return url && isOurUpload(url) ? [{ url, slot: key }] : [];
+  });
+}
+
+export async function savePhotoSet(form: FormData) {
+  await photoAccess();
+  const set = photoSet(form);
+  if (set.length !== PHOTO_SLOTS.length) throw new Error("Faltan fotos.");
+  // The five standard photos are replaced together; any other photos stay.
+  await withPhotos(t(form, "slug"), (photos) => [...photos.filter((p) => !p.slot), ...set]);
+  const material = t(form, "baseModel");
+  if (material === "leather" || material === "steel") {
+    const db = await getDb();
+    await db.update(products).set({ baseModel: material }).where(eq(products.slug, t(form, "slug")));
+    refresh(t(form, "slug"));
+  }
+}
+
+export async function publishProduct(form: FormData) {
+  const admin = await requirePermission("products");
+  const slug = t(form, "slug");
+  const db = await getDb();
+  await db.update(products).set({ status: "published", updatedAt: new Date() }).where(eq(products.slug, slug));
+  await audit(admin.id, "product.update", { type: "product", id: slug }, { status: "published" });
+  refresh(slug);
 }
 
 async function photoAccess() {

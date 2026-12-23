@@ -10,10 +10,12 @@ import { files } from "@/db/schema";
 
 export { isOurUpload } from "@/lib/uploads";
 
-export type Purpose = "product" | "artwork" | "finished" | "sketch" | "banner" | "hero" | "reference" | "blog";
+export type Purpose = "product" | "carousel" | "artwork" | "finished" | "sketch" | "banner" | "hero" | "reference" | "blog";
 
 const SIZE: Record<Purpose, { max: number; square?: boolean }> = {
   product: { max: 2000, square: true },
+  // The wide first photo of a watch (home slideshow): not cropped square like the other four.
+  carousel: { max: 2560 },
   artwork: { max: 2400 },
   finished: { max: 1600 },
   sketch: { max: 1600 },
