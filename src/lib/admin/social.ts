@@ -1,0 +1,157 @@
+// The «Redes» calendar and its hand-over to Buffer. The calendar lives in our
+// database; Buffer only holds the next few publications of each network (its
+// free plan has room for 10), and gets more as those go out.
+
+import { and, asc, count, eq, gt, inArray, isNotNull, lt, lte } from "drizzle-orm";
+import type { DB } from "@/db";
+import { products, settings, socialContent, socialPosts } from "@/db/schema";
+import * as buffer from "./buffer";
+
+export const BUFFER_SETTING = "buffer";
+export const QUEUE_LIMIT = 10;
+/** Buffer needs the time to be in the future when it gets the post. */
+const MARGIN_MS = 2 * 60 * 1000;
+
+export type BufferAccount = { keyEnc: string; organization: string; channels: buffer.Channel[] };
+export type Buffer = { key: string; channels: buffer.Channel[] };
+export type BufferClient = Pick<typeof buffer, "createPost" | "getPost" | "deletePost">;
+
+export async function bufferAccount(db: DB): Promise<BufferAccount | null> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, BUFFER_SETTING));
+  return (row?.value as BufferAccount | undefined) ?? null;
+}
+
+/** Hands planned publications to Buffer, soonest first, while each network's queue has room. */
+export async function sendPlanned(db: DB, account: Buffer, site: string, client: BufferClient = buffer, now = new Date()) {
+  let sent = 0;
+  let failed = 0;
+  for (const channel of account.channels) {
+    const [used] = await db
+      .select({ n: count() })
+      .from(socialPosts)
+      .where(and(eq(socialPosts.network, channel.service), inArray(socialPosts.status, ["queued", "sending"])));
+    let room = QUEUE_LIMIT - (used?.n ?? 0);
+    if (room <= 0) continue;
+    const due = await db
+      .select({ post: socialPosts, content: socialContent })
+      .from(socialPosts)
+      .innerJoin(socialContent, eq(socialContent.id, socialPosts.contentId))
+      .where(and(eq(socialPosts.network, channel.service), eq(socialPosts.status, "planned"), gt(socialPosts.scheduledAt, new Date(now.getTime() + MARGIN_MS))))
+      .orderBy(asc(socialPosts.scheduledAt))
+      .limit(room);
+    for (const { post, content } of due) {
+      if (room <= 0) break;
+      // Claimed first, so the daily job and a click can't both send it.
+      const [claimed] = await db
+        .update(socialPosts)
+        .set({ status: "sending", updatedAt: new Date() })
+        .where(and(eq(socialPosts.id, post.id), eq(socialPosts.status, "planned")))
+        .returning({ id: socialPosts.id });
+      if (!claimed) continue;
+      try {
+        const bufferPostId = await client.createPost(account.key, {
+          channelId: channel.id,
+          network: channel.service,
+          kind: content.kind,
+          text: post.text,
+          dueAt: post.scheduledAt,
+          media: content.media.map((url) => new URL(url, site).toString()),
+          coverMs: content.coverMs,
+        });
+        await db.update(socialPosts).set({ status: "queued", bufferPostId, error: null, updatedAt: new Date() }).where(eq(socialPosts.id, post.id));
+        room--;
+        sent++;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        // Without a refusal we don't know whether Buffer got it: never resend by itself.
+        const unsure = !(e instanceof buffer.BufferError && e.refused);
+        await db
+          .update(socialPosts)
+          .set({ status: "failed", error: unsure ? `${message} Mira en Buffer si llegó antes de reintentar.` : message, updatedAt: new Date() })
+          .where(eq(socialPosts.id, post.id));
+        failed++;
+      }
+    }
+  }
+  return { sent, failed };
+}
+
+/** Asks Buffer what became of the publications whose time has passed. */
+export async function checkSent(db: DB, account: Buffer, client: BufferClient = buffer, now = new Date()) {
+  const waiting = await db
+    .select()
+    .from(socialPosts)
+    .where(and(eq(socialPosts.status, "queued"), isNotNull(socialPosts.bufferPostId), lt(socialPosts.scheduledAt, now)))
+    .limit(40);
+  for (const post of waiting) {
+    try {
+      const found = await client.getPost(account.key, post.bufferPostId!);
+      if (found.status === "sent") await db.update(socialPosts).set({ status: "published", updatedAt: new Date() }).where(eq(socialPosts.id, post.id));
+      else if (found.status === "error")
+        await db
+          .update(socialPosts)
+          .set({ status: "failed", error: found.error?.message ?? "La red no lo ha aceptado.", updatedAt: new Date() })
+          .where(eq(socialPosts.id, post.id));
+    } catch (e) {
+      console.error("buffer status", post.id, e);
+    }
+  }
+  // A send that was cut off halfway.
+  await db
+    .update(socialPosts)
+    .set({ status: "failed", error: "El envío se cortó. Mira en Buffer si llegó antes de reintentar." })
+    .where(and(eq(socialPosts.status, "sending"), lte(socialPosts.updatedAt, new Date(now.getTime() - 10 * 60 * 1000))));
+}
+
+/** Takes one publication out of Buffer, if it's there. Throws if Buffer won't. */
+export async function withdraw(post: { bufferPostId: string | null; status: string }, account: Buffer | null, client: BufferClient = buffer) {
+  if (post.status !== "queued" || !post.bufferPostId) return;
+  if (!account) throw new buffer.BufferError("Está en Buffer y la cuenta no está conectada: bórralo en Buffer o vuelve a conectarla.", true);
+  await client.deletePost(account.key, post.bufferPostId);
+}
+
+/** Everything kept for a deleted watch: queued publications are cancelled too. */
+export async function removeProductSocial(db: DB, slug: string, account: Buffer | null, client: BufferClient = buffer) {
+  const content = await db.select().from(socialContent).where(eq(socialContent.productSlug, slug));
+  if (!content.length) return [];
+  const ids = content.map((c) => c.id);
+  const posts = await db.select().from(socialPosts).where(inArray(socialPosts.contentId, ids));
+  for (const post of posts) await withdraw(post, account, client).catch((e) => console.error("buffer cancel", post.id, e));
+  await db.delete(socialPosts).where(inArray(socialPosts.contentId, ids));
+  await db.delete(socialContent).where(inArray(socialContent.id, ids));
+  return content.flatMap((c) => [...c.media, ...(c.cover ? [c.cover] : [])]);
+}
+
+export type NewContent = Omit<typeof socialContent.$inferInsert, "id" | "productSlug" | "createdAt">;
+
+/**
+ * Saves a watch's newly made reels and carousel. Earlier ones that were never
+ * scheduled are replaced; returns their files, which are no longer used.
+ */
+export async function replaceContent(db: DB, slug: string, items: NewContent[]) {
+  const old = await db.select().from(socialContent).where(eq(socialContent.productSlug, slug));
+  const used = old.length
+    ? await db
+        .select({ id: socialPosts.contentId })
+        .from(socialPosts)
+        .where(inArray(socialPosts.contentId, old.map((c) => c.id)))
+    : [];
+  const unused = old.filter((c) => !used.some((u) => u.id === c.id) && items.some((i) => i.title === c.title));
+  if (unused.length) await db.delete(socialContent).where(inArray(socialContent.id, unused.map((c) => c.id)));
+  for (const item of items) await db.insert(socialContent).values({ ...item, productSlug: slug });
+  return unused.flatMap((c) => [...c.media, ...(c.cover ? [c.cover] : [])]);
+}
+
+/** A watch's content, newest first. */
+export const productContent = (db: DB, slug: string) => db.select().from(socialContent).where(eq(socialContent.productSlug, slug)).orderBy(asc(socialContent.title));
+
+/** Every publication between two moments, with what it shows and its watch. */
+export function postsBetween(db: DB, from: Date, to: Date) {
+  return db
+    .select({ post: socialPosts, content: socialContent, product: { name: products.name, status: products.status } })
+    .from(socialPosts)
+    .innerJoin(socialContent, eq(socialContent.id, socialPosts.contentId))
+    .leftJoin(products, eq(products.slug, socialContent.productSlug))
+    .where(and(gt(socialPosts.scheduledAt, from), lt(socialPosts.scheduledAt, to)))
+    .orderBy(asc(socialPosts.scheduledAt));
+}

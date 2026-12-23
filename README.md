@@ -433,6 +433,7 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Marketing | `/admin/marketing` | Discount codes (created in Stripe), sales, homepage, newsletter list (CSV), abandoned checkouts |
 
 **The home page** (Marketing → Portada) is ten sections, listed in `src/lib/home-sections.ts`: slideshow, collections carousel, For Her banner, three cards, photo-and-text blocks, favorites, featured watch, statement, mosaic and the trust bar. Each can be hidden, and its texts (Spanish and English), links and photo changed; cards and blocks can be hidden one by one. Saved sections are kept in the `home-sections` settings row; sections nobody has saved follow `src/i18n/es.ts` and `en.ts`. Hiding the slideshow gives the home page a normal white header.
+| Redes | `/admin/social` | Calendar of what goes out on Instagram, TikTok and Facebook. The reels and carousel made on a watch's page are kept with it and scheduled from there. Publishing goes through Buffer: **Cuentas** takes the account's API key (stored encrypted with `ADMIN_SECRET`). The calendar has no limit; Buffer holds the next 10 per network and gets more on each change and in the daily job (`src/lib/admin/social.ts`) |
 | Contenido | `/admin/content` | Blog, policy pages (every save keeps the previous version), any text on the site |
 | Analítica | `/admin/analytics` | Visits by source, product views, carts, checkouts, sales |
 | Finanzas | `/admin/finance` | Monthly totals, VAT by country, the €10,000 EU threshold, CSVs for the accountant |

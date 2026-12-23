@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/action-form";
+import { ContentList } from "@/components/admin/social-content";
 import { SocialStudio } from "@/components/admin/studio/social";
 import { Card, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
@@ -10,6 +11,7 @@ import { collections, orderItems, orders, products, stockMovements } from "@/db/
 import { can, requireAdmin } from "@/lib/admin/dal";
 import { dateTime, eur, orderNumber } from "@/lib/admin/format";
 import { MATERIALS } from "@/lib/admin/studio/bases";
+import { productContent } from "@/lib/admin/social";
 import { sameOriginUpload } from "@/lib/uploads";
 import { deleteProduct, duplicateProduct } from "../actions";
 import { ProductForm } from "../product-form";
@@ -30,7 +32,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const db = await getDb();
   const [p] = await db.select().from(products).where(eq(products.slug, slug));
   if (!p) notFound();
-  const [cols, sales, moves] = await Promise.all([
+  const [cols, sales, moves, content] = await Promise.all([
     db.select({ slug: collections.slug, title: collections.title, rule: collections.rule }).from(collections),
     db
       .select({ id: orders.id, at: orders.paidAt, qty: orderItems.quantity, total: orderItems.total, editions: orderItems.editionNumbers })
@@ -40,6 +42,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       .orderBy(desc(orders.createdAt))
       .limit(10),
     db.select().from(stockMovements).where(eq(stockMovements.productSlug, slug)).orderBy(desc(stockMovements.createdAt)).limit(10),
+    productContent(db, slug),
   ]);
   const themes = cols.filter((c) => c.rule.type === "theme").map((c) => ({ slug: c.slug, title: c.title.es }));
   const { created } = await searchParams;
@@ -74,7 +77,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
           )}
         </div>
         {p.kind === "watch" && (
-          <Card title="Contenido para redes">
+          <Card title="Contenido para redes" action={can(admin.role, "marketing") ? <Link href="/admin/social">Calendario</Link> : undefined}>
+            <ContentList content={content} canSchedule={can(admin.role, "marketing")} />
             <SocialStudio
               watch={{
                 slug: p.slug,

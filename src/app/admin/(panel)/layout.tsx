@@ -44,6 +44,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       links: [
         can(r, "inbox") && { href: "/admin/inbox", label: "Mensajes", count: unread },
         can(r, "marketing") && { href: "/admin/marketing", label: "Marketing" },
+        can(r, "marketing") && { href: "/admin/social", label: "Redes" },
         can(r, "content") && { href: "/admin/content", label: "Contenido" },
       ].filter(Boolean) as NavGroup["links"],
     },

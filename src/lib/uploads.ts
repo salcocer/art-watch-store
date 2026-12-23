@@ -8,7 +8,7 @@
 
 export const UPLOADS_HOST = "files.nanudi.es";
 
-const KEY = /^[a-z]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/;
+const KEY = /^[a-z]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4)$/;
 
 export const isUploadKey = (key: string) => KEY.test(key);
 

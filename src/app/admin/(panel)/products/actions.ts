@@ -6,10 +6,12 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/admin/action-form";
 import { getDb } from "@/db";
 import { chunk, runBatch } from "@/db/batch";
-import { orderItems, productMaterials, products, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
+import { orderItems, productMaterials, products, socialContent, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { deleteUnsoldProduct } from "@/lib/admin/delete-product";
+import { removeProductSocial } from "@/lib/admin/social";
+import { connectedBuffer, deleteUploads } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
 import { isPhotoSlot, PHOTO_SLOTS, sortPhotos } from "@/lib/photo-slots";
 import { CATALOG_TAG } from "@/lib/catalog-server";
@@ -110,6 +112,7 @@ export async function saveProduct(_: ActionResult, form: FormData): Promise<Acti
       await db.update(stockReservations).set({ productSlug: slug }).where(eq(stockReservations.productSlug, before.slug));
       await db.update(productMaterials).set({ productSlug: slug }).where(eq(productMaterials.productSlug, before.slug));
       await db.update(orderItems).set({ productSlug: slug }).where(eq(orderItems.productSlug, before.slug));
+      await db.update(socialContent).set({ productSlug: slug }).where(eq(socialContent.productSlug, before.slug));
     }
     if (before.priceCents !== price) await audit(admin.id, "product.price", { type: "product", id: slug }, { from: before.priceCents, to: price });
     await audit(admin.id, "product.update", { type: "product", id: slug });
@@ -267,12 +270,14 @@ export async function deleteProduct(_: ActionResult, form: FormData): Promise<Ac
   const admin = await requirePermission("products");
   const slug = t(form, "slug");
   if (form.get("confirm") !== "on") return { error: "Marca la casilla para confirmar." };
-  const result = await deleteUnsoldProduct(await getDb(), slug);
+  const db = await getDb();
+  const result = await deleteUnsoldProduct(db, slug);
   if (!result.ok) {
     if (result.reason === "missing") return { error: "El producto ya no existe." };
     if (result.reason === "ordered") return { error: "Este producto tiene pedidos y no se puede eliminar. Puedes archivarlo." };
     return { error: "Alguien lo está pagando ahora mismo. Vuelve a intentarlo dentro de una hora." };
   }
+  await deleteUploads(await removeProductSocial(db, slug, await connectedBuffer(db).catch(() => null)));
   await audit(admin.id, "product.delete", { type: "product", id: slug }, { name: result.name });
   refresh();
   redirect("/admin/products");

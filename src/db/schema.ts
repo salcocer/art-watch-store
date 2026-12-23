@@ -262,6 +262,52 @@ export const productMaterials = sqliteTable(
   (t) => [primaryKey({ columns: [t.productSlug, t.materialId] })],
 );
 
+/* ───────────── Social media ───────────── */
+
+export type SocialNetwork = "instagram" | "tiktok" | "facebook";
+
+/** A reel or a carousel made for a watch («Crear contenido para redes»), kept with its product. */
+export const socialContent = sqliteTable(
+  "social_content",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    productSlug: text().notNull(),
+    kind: text().$type<"reel" | "carousel">().notNull(),
+    title: text().notNull(),
+    /** Upload addresses: the video, or the carousel's images in order. */
+    media: json().$type<string[]>().notNull(),
+    cover: text(),
+    /** Where the cover frame is in the video. */
+    coverMs: integer(),
+    captions: json().$type<Record<SocialNetwork, string>>().notNull(),
+    createdAt: now(),
+  },
+  (t) => [index("social_content_product_slug_idx").on(t.productSlug)],
+);
+
+/**
+ * One publication on one network. "planned" lives only here; "sending" while it's
+ * being handed to Buffer; "queued" is waiting in Buffer.
+ */
+export const socialPosts = sqliteTable(
+  "social_posts",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    contentId: integer()
+      .notNull()
+      .references(() => socialContent.id, { onDelete: "cascade" }),
+    network: text().$type<SocialNetwork>().notNull(),
+    text: text().notNull(),
+    scheduledAt: at().notNull(),
+    status: text().$type<"planned" | "sending" | "queued" | "published" | "failed">().notNull().default("planned"),
+    bufferPostId: text(),
+    error: text(),
+    createdAt: now(),
+    updatedAt: now(),
+  },
+  (t) => [index("social_posts_scheduled_at_idx").on(t.scheduledAt), index("social_posts_content_id_idx").on(t.contentId), index("social_posts_status_idx").on(t.status)],
+);
+
 /* ───────────── Orders ───────────── */
 
 export type OrderStatus =

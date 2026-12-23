@@ -268,34 +268,34 @@ async function carousel(w: SocialWatch, kit: Kit) {
   ]);
 }
 
-export function postTexts(w: SocialWatch) {
+export function postCaptions(w: SocialWatch) {
   const tag = `#${w.slug.replace(/[^a-z0-9]/g, "")}`;
   const line = `${w.name}, ${w.price}, ${w.strap}.`;
+  // Facebook takes the Instagram text, with the address instead of «enlace en la bio».
+  const both = (instagram: string, tiktok: string) => ({ instagram, tiktok, facebook: instagram.replace(/enlace en la bio\./i, "Cómpralo en nanudi.es") });
+  return {
+    reel1: both(
+      `${w.hook}. Ahora da la hora. ✨\n${line}\n¿Quién de tus amigos se lo pondría? Etiquétalo 👇\nEnlace en la bio.\n#nanudi #relojes #relojesoriginales ${tag}`,
+      `${w.hook} ✨ Mira en qué acaba.\n#nanudi #relojes ${tag}`,
+    ),
+    reel2: both(
+      `${w.name}, de cerca. 🔎\n${line}\n¿A qué hora te lo pondrías? 👇\nEnlace en la bio.\n#nanudi #relojes #relojesoriginales #estilo ${tag}`,
+      `${w.name}, de cerca 🔎 ¿Te lo pondrías?\n#nanudi #relojes #estilo`,
+    ),
+    carousel: both(
+      `${w.hook}. 👉\nDesliza para verlo puesto.\n${line}\nEnvío gratis a España y la UE. Enlace en la bio.\n#nanudi #relojes #relojesoriginales #estilo ${tag}`,
+      `${w.hook} 👉 ${w.name}, ${w.price}.\n#nanudi #relojes #estilo`,
+    ),
+  };
+}
+
+export function postTexts(w: SocialWatch) {
+  const c = postCaptions(w);
+  const block = (title: string, t: { instagram: string; tiktok: string; facebook: string }) => [title, "", "Instagram", t.instagram, "", "TikTok", t.tiktok, "", "Facebook", t.facebook, ""];
   return [
-    "REEL 1 · La imagen se convierte en reloj",
-    "",
-    "Instagram",
-    `${w.hook}. Ahora da la hora. ✨\n${line}\n¿Quién de tus amigos se lo pondría? Etiquétalo 👇\nEnlace en la bio.\n#nanudi #relojes #relojesoriginales ${tag}`,
-    "",
-    "TikTok",
-    `${w.hook} ✨ Mira en qué acaba.\n#nanudi #relojes ${tag}`,
-    "",
-    "REEL 2 · De cerca",
-    "",
-    "Instagram",
-    `${w.name}, de cerca. 🔎\n${line}\n¿A qué hora te lo pondrías? 👇\nEnlace en la bio.\n#nanudi #relojes #relojesoriginales #estilo ${tag}`,
-    "",
-    "TikTok",
-    `${w.name}, de cerca 🔎 ¿Te lo pondrías?\n#nanudi #relojes #estilo`,
-    "",
-    "CARRUSEL",
-    "",
-    "Instagram",
-    `${w.hook}. 👉\nDesliza para verlo puesto.\n${line}\nEnvío gratis a España y la UE. Enlace en la bio.\n#nanudi #relojes #relojesoriginales #estilo ${tag}`,
-    "",
-    "TikTok",
-    `${w.hook} 👉 ${w.name}, ${w.price}.\n#nanudi #relojes #estilo`,
-    "",
+    ...block("REEL 1 · La imagen se convierte en reloj", c.reel1),
+    ...block("REEL 2 · De cerca", c.reel2),
+    ...block("CARRUSEL", c.carousel),
     "AL SUBIRLO",
     "- En los reels, elige la imagen «portada» como portada.",
     "- Sube las imágenes del carrusel en orden, del 1 al 6.",
@@ -304,6 +304,15 @@ export function postTexts(w: SocialWatch) {
     "",
   ].join("\n");
 }
+
+export type Piece = {
+  kind: "reel" | "carousel";
+  title: string;
+  media: Blob[];
+  cover?: Blob;
+  coverMs?: number;
+  captions: { instagram: string; tiktok: string; facebook: string };
+};
 
 /** Everything in one ZIP. Where the browser can't make H.264 video, the rest still comes. */
 export async function makeSocial(w: SocialWatch, onStep: (text: string) => void) {
@@ -317,9 +326,13 @@ export async function makeSocial(w: SocialWatch, onStep: (text: string) => void)
   const [c, g] = canvas(W, H);
   const video = await videoSupport(W, H);
   const reels = [
-    { name: "reel-1", scenes: artToWatch(w, kit), cover: 1 },
-    { name: "reel-2", scenes: closeUps(w, kit), cover: 8 },
+    { name: "reel-1", title: "Reel 1 · La imagen se convierte en reloj", scenes: artToWatch(w, kit), cover: 1 },
+    { name: "reel-2", title: "Reel 2 · De cerca", scenes: closeUps(w, kit), cover: 8 },
   ];
+  const captions = postCaptions(w);
+  const carouselImages = files.filter((f) => f.name.startsWith("carrusel/")).map((f) => f.data as Blob);
+  // What gets kept with the product, ready to schedule.
+  const pieces: Piece[] = [{ kind: "carousel", title: "Carrusel", media: carouselImages, captions: captions.carousel }];
   if (video)
     for (const [i, reel] of reels.entries()) {
       const p = player(g, reel.scenes);
@@ -327,8 +340,10 @@ export async function makeSocial(w: SocialWatch, onStep: (text: string) => void)
       const mp4 = await recordVideo(c, p.frames, p.draw, `/estudio/musica/${song}.mp3`, (part) => onStep(`Reel ${i + 1} de 2: ${Math.round(part * 100)} %`));
       files.push({ name: `${reel.name}.mp4`, data: mp4 });
       p.draw(reel.cover * FPS);
-      files.push({ name: `${reel.name}-portada.jpg`, data: await toBlob(c, "image/jpeg", 0.92) });
+      const cover = await toBlob(c, "image/jpeg", 0.92);
+      files.push({ name: `${reel.name}-portada.jpg`, data: cover });
+      pieces.push({ kind: "reel", title: reel.title, media: [mp4], cover, coverMs: reel.cover * 1000, captions: i ? captions.reel2 : captions.reel1 });
     }
   onStep("Preparando el zip…");
-  return { zip: await zip(files), video };
+  return { zip: await zip(files), video, pieces };
 }
