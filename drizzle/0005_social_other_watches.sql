@@ -1,0 +1,1 @@
+ALTER TABLE `social_content` ADD `other_slugs` text;

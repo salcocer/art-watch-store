@@ -2,7 +2,7 @@
 // database; Buffer only holds the next few publications of each network (its
 // free plan has room for 10), and gets more as those go out.
 
-import { and, asc, count, eq, gt, inArray, isNotNull, lt, lte } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { products, settings, socialContent, socialPosts } from "@/db/schema";
 import * as buffer from "./buffer";
@@ -70,6 +70,8 @@ export async function sendPlanned(db: DB, account: Buffer, site: string, client:
           .set({ status: "failed", error: unsure ? `${message} Mira en Buffer si llegó antes de reintentar.` : message, updatedAt: new Date() })
           .where(eq(socialPosts.id, post.id));
         failed++;
+        // What refused one would likely refuse the rest: they stay planned until it's sorted out.
+        break;
       }
     }
   }
@@ -112,6 +114,11 @@ export async function withdraw(post: { bufferPostId: string | null; status: stri
 
 /** Everything kept for a deleted watch: queued publications are cancelled too. */
 export async function removeProductSocial(db: DB, slug: string, account: Buffer | null, client: BufferClient = buffer) {
+  // A piece showing other watches too passes to the next one instead.
+  for (const c of await db.select().from(socialContent).where(withWatch(slug))) {
+    const left = [c.productSlug, ...(c.otherSlugs ?? [])].filter((s) => s !== slug);
+    if (left.length) await db.update(socialContent).set({ productSlug: left[0]!, otherSlugs: left.slice(1) }).where(eq(socialContent.id, c.id));
+  }
   const content = await db.select().from(socialContent).where(eq(socialContent.productSlug, slug));
   if (!content.length) return [];
   const ids = content.map((c) => c.id);
@@ -143,7 +150,21 @@ export async function replaceContent(db: DB, slug: string, items: NewContent[]) 
 }
 
 /** A watch's content, newest first. */
-export const productContent = (db: DB, slug: string) => db.select().from(socialContent).where(eq(socialContent.productSlug, slug)).orderBy(asc(socialContent.title));
+export const productContent = (db: DB, slug: string) => db.select().from(socialContent).where(withWatch(slug)).orderBy(asc(socialContent.id));
+
+const withWatch = (slug: string) =>
+  or(eq(socialContent.productSlug, slug), sql`exists (select 1 from json_each(${socialContent.otherSlugs}) where value = ${slug})`)!;
+
+/** Keeps the content with its watch when the watch's address changes. */
+export async function renameProductSocial(db: DB, from: string, to: string) {
+  for (const c of await db.select().from(socialContent).where(withWatch(from))) {
+    const swap = (s: string) => (s === from ? to : s);
+    await db
+      .update(socialContent)
+      .set({ productSlug: swap(c.productSlug), otherSlugs: c.otherSlugs?.map(swap) ?? null })
+      .where(eq(socialContent.id, c.id));
+  }
+}
 
 /** Every publication between two moments, with what it shows and its watch. */
 export function postsBetween(db: DB, from: Date, to: Date) {

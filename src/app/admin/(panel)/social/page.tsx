@@ -88,7 +88,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                   .filter((p) => p.day === day)
                   .map((p) => (
                     <Link key={p.post.id} className={`a-chip a-badge-${POST_STATUS[p.post.status].tone}`} href={`/admin/social/${p.post.id}`} title={`${p.content.title} · ${POST_STATUS[p.post.status].label}`}>
-                      {p.time} {short(p.post.network)} · {p.product?.name ?? p.content.productSlug}
+                      {p.time} {short(p.post.network)} · {p.product?.name ?? (p.content.productSlug || "Tienda")}
                     </Link>
                   ))}
               </div>
@@ -110,10 +110,10 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                       <td>{NETWORKS.find((n) => n.key === p.post.network)!.label}</td>
                       <td className="a-wrap">
                         <Link className="a-row-link" href={`/admin/social/${p.post.id}`}>
-                          {p.product?.name ?? p.content.productSlug}
+                          {p.product?.name ?? (p.content.productSlug || "Tienda")}
                         </Link>{" "}
                         <span className="a-muted">{p.content.title}</span>
-                        {p.product?.status !== "published" && <span className="a-small a-muted"> · el reloj no está publicado en la tienda</span>}
+                        {p.content.productSlug && p.product?.status !== "published" && <span className="a-small a-muted"> · el reloj no está publicado en la tienda</span>}
                         {p.post.error && <div className="a-small a-note-error">{p.post.error}</div>}
                       </td>
                       <td>

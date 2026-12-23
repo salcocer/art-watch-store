@@ -19,7 +19,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
     .from(socialContent)
     .leftJoin(products, eq(products.slug, socialContent.productSlug))
     .orderBy(desc(socialContent.createdAt), asc(socialContent.title));
-  const options = rows.map(({ content: c, name }) => ({ id: c.id, product: name ?? c.productSlug, title: c.title, kind: c.kind, media: c.media, cover: c.cover, captions: c.captions }));
+  const options = rows.map(({ content: c, name }) => ({ id: c.id, product: name ?? (c.productSlug || "Tienda"), title: c.title, kind: c.kind, media: c.media, cover: c.cover, captions: c.captions }));
   const chosen =
     options.find((o) => o.id === Number(q.content)) ?? options[Math.max(0, rows.findIndex((r) => r.content.productSlug === q.product))];
   const next = new Date();

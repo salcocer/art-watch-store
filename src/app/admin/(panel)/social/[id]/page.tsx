@@ -29,12 +29,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <PageHead title={`${name ?? content.productSlug} en ${networkLabel(post.network)}`} sub={<Link href={`/admin/social?month=${when.day.slice(0, 7)}`}>← Calendario</Link>}>
+      <PageHead title={`${name ?? (content.productSlug || "Tienda")} en ${networkLabel(post.network)}`} sub={<Link href={`/admin/social?month=${when.day.slice(0, 7)}`}>← Calendario</Link>}>
         <Badge tone={POST_STATUS[post.status].tone}>{POST_STATUS[post.status].label}</Badge>
       </PageHead>
       <div className="a-stack">
         {post.error && <Notice tone="error">{post.error}</Notice>}
-        <Card title={content.title} action={<Link href={`/admin/products/${content.productSlug}`}>Ver el producto</Link>}>
+        <Card title={content.title} action={content.productSlug ? <Link href={`/admin/products/${content.productSlug}`}>Ver el producto</Link> : undefined}>
           <div className="a-grid a-grid-side">
             <div className="a-stack">
               {fixed ? (

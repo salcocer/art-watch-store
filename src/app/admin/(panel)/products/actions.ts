@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@/components/admin/action-form";
 import { getDb } from "@/db";
 import { chunk, runBatch } from "@/db/batch";
-import { orderItems, productMaterials, products, socialContent, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
+import { orderItems, productMaterials, products, stockMovements, stockReservations, type ArtJson, type Photo, type Rights } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { deleteUnsoldProduct } from "@/lib/admin/delete-product";
-import { removeProductSocial } from "@/lib/admin/social";
+import { removeProductSocial, renameProductSocial } from "@/lib/admin/social";
 import { connectedBuffer, deleteUploads } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
 import { isPhotoSlot, PHOTO_SLOTS, sortPhotos } from "@/lib/photo-slots";
@@ -112,7 +112,7 @@ export async function saveProduct(_: ActionResult, form: FormData): Promise<Acti
       await db.update(stockReservations).set({ productSlug: slug }).where(eq(stockReservations.productSlug, before.slug));
       await db.update(productMaterials).set({ productSlug: slug }).where(eq(productMaterials.productSlug, before.slug));
       await db.update(orderItems).set({ productSlug: slug }).where(eq(orderItems.productSlug, before.slug));
-      await db.update(socialContent).set({ productSlug: slug }).where(eq(socialContent.productSlug, before.slug));
+      await renameProductSocial(db, before.slug, slug);
     }
     if (before.priceCents !== price) await audit(admin.id, "product.price", { type: "product", id: slug }, { from: before.priceCents, to: price });
     await audit(admin.id, "product.update", { type: "product", id: slug });

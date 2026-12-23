@@ -271,7 +271,10 @@ export const socialContent = sqliteTable(
   "social_content",
   {
     id: integer().primaryKey({ autoIncrement: true }),
+    /** The watch it's about; empty for a video of the whole shop. */
     productSlug: text().notNull(),
+    /** Other watches that appear in it. */
+    otherSlugs: json().$type<string[]>(),
     kind: text().$type<"reel" | "carousel">().notNull(),
     title: text().notNull(),
     /** Upload addresses: the video, or the carousel's images in order. */
