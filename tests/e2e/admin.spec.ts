@@ -95,6 +95,28 @@ test("creates a draft watch with its five photos from a picture", async () => {
   await expect(page.locator('select[name="status"]')).toHaveValue("draft");
 });
 
+test("deletes a watch that was never sold, after confirming", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  const name = `Para borrar ${Date.now()}`;
+  await page.goto("/admin/products/new");
+  await page.getByLabel("Imagen de la esfera").setInputFiles("public/images/products/sora/ilustracion.jpg");
+  await page.getByRole("radio", { name: /Acero/ }).check();
+  await page.getByLabel("Nombre").fill(name);
+  await page.getByRole("button", { name: "Crear reloj" }).click();
+  await page.getByRole("link", { name: "Ver la ficha" }).click({ timeout: 60_000 });
+  const url = page.url();
+
+  await page.getByRole("button", { name: "Eliminar reloj" }).click();
+  await expect(page.getByText("Marca la casilla para confirmar.")).toBeVisible();
+  await page.getByLabel(/Sí, eliminar/).check();
+  await page.getByRole("button", { name: "Eliminar reloj" }).click();
+  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page.getByText(name)).toHaveCount(0);
+  // The panel streams its pages, so the status is 200: check that the watch is gone.
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name })).toHaveCount(0);
+});
+
 test("edits, photographs and hides home page sections", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
   await page.goto("/admin/marketing/homepage");

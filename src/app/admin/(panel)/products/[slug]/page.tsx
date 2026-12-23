@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/admin/action-form";
 import { SocialStudio } from "@/components/admin/studio/social";
 import { Card, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
@@ -10,7 +11,7 @@ import { can, requireAdmin } from "@/lib/admin/dal";
 import { dateTime, eur, orderNumber } from "@/lib/admin/format";
 import { MATERIALS } from "@/lib/admin/studio/bases";
 import { sameOriginUpload } from "@/lib/uploads";
-import { duplicateProduct } from "../actions";
+import { deleteProduct, duplicateProduct } from "../actions";
 import { ProductForm } from "../product-form";
 import { PhotoManager } from "./photos";
 import { PhotoStudio } from "./studio";
@@ -47,6 +48,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     return url && sameOriginUpload(url);
   };
   const material = p.baseModel === "steel" ? "steel" : "leather";
+  const noun = p.kind === "watch" ? "reloj" : "producto";
 
   return (
     <>
@@ -127,6 +129,21 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
           </Card>
         </div>
+        {editor && (
+          <Card title={`Eliminar ${noun}`}>
+            {sales.length > 0 ? (
+              <p className="a-small a-muted">No se puede eliminar porque tiene pedidos. Si no lo quieres en la tienda, cambia su estado a «Archivado».</p>
+            ) : (
+              <ActionForm action={deleteProduct} submit={`Eliminar ${noun}`} buttonClass="a-btn a-btn-danger">
+                <input type="hidden" name="slug" value={p.slug} />
+                <p className="a-small a-muted">Se borra para siempre, con su historial de stock. Si solo quieres quitarlo de la tienda, archívalo.</p>
+                <label className="a-check">
+                  <input type="checkbox" name="confirm" /> Sí, eliminar «{p.name}»
+                </label>
+              </ActionForm>
+            )}
+          </Card>
+        )}
       </div>
     </>
   );

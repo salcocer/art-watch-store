@@ -25,6 +25,7 @@ const ACTION: Record<string, string> = {
   "order.refund": "Ha hecho un reembolso",
   "order.cancel": "Ha cancelado un pedido",
   "product.create": "Ha creado un producto",
+  "product.delete": "Ha eliminado un producto",
   "product.update": "Ha cambiado un producto",
   "product.price": "Ha cambiado precios",
   "product.archive": "Ha archivado un producto",
