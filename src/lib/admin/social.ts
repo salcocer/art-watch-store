@@ -1,10 +1,11 @@
-// The «Redes» calendar and its hand-over to Buffer. The calendar lives in our
+// The «Redes» calendar and its hand-over to Buffer (publications with an account
+// of their own go out directly instead: direct.ts). The calendar lives in our
 // database; Buffer only holds the next few publications of each network (its
 // free plan has room for 10), and gets more as those go out.
 
-import { and, asc, count, eq, gt, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
-import { products, settings, socialContent, socialPosts } from "@/db/schema";
+import { products, settings, socialAccounts, socialContent, socialPosts } from "@/db/schema";
 import * as buffer from "./buffer";
 
 export const BUFFER_SETTING = "buffer";
@@ -29,14 +30,14 @@ export async function sendPlanned(db: DB, account: Buffer, site: string, client:
     const [used] = await db
       .select({ n: count() })
       .from(socialPosts)
-      .where(and(eq(socialPosts.network, channel.service), inArray(socialPosts.status, ["queued", "sending"])));
+      .where(and(isNull(socialPosts.accountId), eq(socialPosts.network, channel.service), inArray(socialPosts.status, ["queued", "sending"])));
     let room = QUEUE_LIMIT - (used?.n ?? 0);
     if (room <= 0) continue;
     const due = await db
       .select({ post: socialPosts, content: socialContent })
       .from(socialPosts)
       .innerJoin(socialContent, eq(socialContent.id, socialPosts.contentId))
-      .where(and(eq(socialPosts.network, channel.service), eq(socialPosts.status, "planned"), gt(socialPosts.scheduledAt, new Date(now.getTime() + MARGIN_MS))))
+      .where(and(isNull(socialPosts.accountId), eq(socialPosts.network, channel.service), eq(socialPosts.status, "planned"), gt(socialPosts.scheduledAt, new Date(now.getTime() + MARGIN_MS))))
       .orderBy(asc(socialPosts.scheduledAt))
       .limit(room);
     for (const { post, content } of due) {
@@ -102,7 +103,7 @@ export async function checkSent(db: DB, account: Buffer, client: BufferClient = 
   await db
     .update(socialPosts)
     .set({ status: "failed", error: "El envío se cortó. Mira en Buffer si llegó antes de reintentar." })
-    .where(and(eq(socialPosts.status, "sending"), lte(socialPosts.updatedAt, new Date(now.getTime() - 10 * 60 * 1000))));
+    .where(and(isNull(socialPosts.accountId), eq(socialPosts.status, "sending"), lte(socialPosts.updatedAt, new Date(now.getTime() - 10 * 60 * 1000))));
 }
 
 /** Takes one publication out of Buffer, if it's there. Throws if Buffer won't. */
@@ -169,10 +170,11 @@ export async function renameProductSocial(db: DB, from: string, to: string) {
 /** Every publication between two moments, with what it shows and its watch. */
 export function postsBetween(db: DB, from: Date, to: Date) {
   return db
-    .select({ post: socialPosts, content: socialContent, product: { name: products.name, status: products.status } })
+    .select({ post: socialPosts, content: socialContent, product: { name: products.name, status: products.status }, account: socialAccounts.name })
     .from(socialPosts)
     .innerJoin(socialContent, eq(socialContent.id, socialPosts.contentId))
     .leftJoin(products, eq(products.slug, socialContent.productSlug))
+    .leftJoin(socialAccounts, eq(socialAccounts.id, socialPosts.accountId))
     .where(and(gt(socialPosts.scheduledAt, from), lt(socialPosts.scheduledAt, to)))
     .orderBy(asc(socialPosts.scheduledAt));
 }

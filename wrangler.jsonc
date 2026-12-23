@@ -37,8 +37,9 @@
     // saved with this address. Unset, they're served by the app at /files/….
     "UPLOADS_PUBLIC_URL": "https://files.nanudi.es"
   },
-  // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC.
-  "triggers": { "crons": ["0 7 * * *"] },
+  // The daily job (custom-worker.ts → /api/cron/daily), 07:00 UTC, and «Redes»
+  // publishing on the connected accounts (→ /api/cron/social), every 5 minutes.
+  "triggers": { "crons": ["0 7 * * *", "*/5 * * * *"] },
   // The shop's address (a zone on this account). www.nanudi.es redirects to nanudi.es (custom-worker.ts).
   "routes": [
     { "pattern": "nanudi.es", "custom_domain": true },

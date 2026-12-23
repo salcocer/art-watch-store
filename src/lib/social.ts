@@ -14,6 +14,7 @@ export const POST_STATUS = {
   planned: { label: "Planeado", tone: "grey" },
   sending: { label: "Enviando", tone: "amber" },
   queued: { label: "En Buffer", tone: "navy" },
+  inbox: { label: "En tu TikTok", tone: "amber" },
   published: { label: "Publicado", tone: "green" },
   failed: { label: "Falló", tone: "red" },
 } as const;

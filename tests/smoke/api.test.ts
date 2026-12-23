@@ -89,6 +89,7 @@ describe("daily job", () => {
   it("refuses calls without the cron secret", async () => {
     expect((await get("/api/cron/daily")).status).toBe(401);
     expect((await get("/api/cron/daily", { headers: { authorization: "Bearer wrong" } })).status).toBe(401);
+    expect((await get("/api/cron/social")).status).toBe(401);
   });
 
   it.runIf(Boolean(process.env.CRON_SECRET))("runs with the cron secret", async () => {

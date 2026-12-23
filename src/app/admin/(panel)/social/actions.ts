@@ -9,11 +9,12 @@ import { products, settings, socialContent, socialPosts } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import * as buffer from "@/lib/admin/buffer";
 import { encrypt } from "@/lib/admin/crypto";
+import { connectedAccounts, disconnectAccount, saveAppKeys } from "@/lib/admin/direct";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { BUFFER_SETTING, replaceContent, withdraw, type NewContent } from "@/lib/admin/social";
 import { connectedBuffer, deleteUploads, syncBuffer } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
-import { fromSpainTime, NETWORKS } from "@/lib/social";
+import { fromSpainTime, NETWORKS, networkLabel } from "@/lib/social";
 
 const t = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -33,19 +34,23 @@ export async function saveContent(slug: string, items: NewContent[]): Promise<Ac
   revalidatePath("/admin/social");
 }
 
-/** «Programar»: one publication per chosen network, each with its own text. */
+/** «Programar»: one publication per chosen account, with its network's text. */
 export async function schedulePosts(_: ActionResult, form: FormData): Promise<ActionResult> {
   const admin = await requirePermission("marketing");
   const db = await getDb();
   const [content] = await db.select().from(socialContent).where(eq(socialContent.id, Number(t(form, "contentId"))));
   if (!content) return { error: "Elige qué publicar." };
-  const networks = NETWORKS.map((n) => n.key).filter((n) => form.get(`on_${n}`) === "on");
-  if (!networks.length) return { error: "Elige al menos una red." };
+  const accounts = (await connectedAccounts(db)).filter((a) => form.get(`on_account_${a.id}`) === "on");
+  const chosen = [
+    ...NETWORKS.filter((n) => form.get(`on_${n.key}`) === "on").map((n) => ({ network: n.key, accountId: null })),
+    ...accounts.map((a) => ({ network: a.network, accountId: a.id })),
+  ];
+  if (!chosen.length) return { error: "Elige al menos una cuenta." };
   const at = fromSpainTime(t(form, "day"), t(form, "time"));
   if (!at) return { error: "Elige el día y la hora." };
   if (at.getTime() < Date.now()) return { error: "Esa hora ya ha pasado." };
-  await db.insert(socialPosts).values(networks.map((network) => ({ contentId: content.id, network, text: t(form, `text_${network}`), scheduledAt: at })));
-  await audit(admin.id, "social.schedule", { type: "social", id: content.id }, { networks, at: at.toISOString() });
+  await db.insert(socialPosts).values(chosen.map(({ network, accountId }) => ({ contentId: content.id, network, accountId, text: t(form, `text_${network}`), scheduledAt: at })));
+  await audit(admin.id, "social.schedule", { type: "social", id: content.id }, { networks: chosen.map((c) => c.network), at: at.toISOString() });
   await syncBuffer(db).catch((e) => console.error("buffer sync failed", e));
   revalidatePath("/admin/social");
   redirect(`/admin/social?month=${t(form, "day").slice(0, 7)}`);
@@ -64,7 +69,7 @@ export async function updatePost(_: ActionResult, form: FormData): Promise<Actio
   await requirePermission("marketing");
   const { db, post } = await findPost(Number(t(form, "id")));
   if (!post) return { error: "Ya no existe." };
-  if (post.status === "published" || post.status === "sending") return { error: "Ya no se puede cambiar." };
+  if (post.status === "published" || post.status === "sending" || post.status === "inbox") return { error: "Ya no se puede cambiar." };
   const at = fromSpainTime(t(form, "day"), t(form, "time"));
   if (!at) return { error: "Elige el día y la hora." };
   if (at.getTime() < Date.now()) return { error: "Esa hora ya ha pasado." };
@@ -73,7 +78,7 @@ export async function updatePost(_: ActionResult, form: FormData): Promise<Actio
   } catch (e) {
     return { error: message(e) };
   }
-  await db.update(socialPosts).set({ text: t(form, "text"), scheduledAt: at, status: "planned", bufferPostId: null, error: null, updatedAt: new Date() }).where(eq(socialPosts.id, post.id));
+  await db.update(socialPosts).set({ text: t(form, "text"), scheduledAt: at, status: "planned", bufferPostId: null, remoteId: null, remoteStep: null, error: null, updatedAt: new Date() }).where(eq(socialPosts.id, post.id));
   await syncBuffer(db).catch((e) => console.error("buffer sync failed", e));
   revalidatePath("/admin/social");
   return { ok: "Guardado." };
@@ -101,7 +106,7 @@ export async function markPublished(form: FormData) {
   await db
     .update(socialPosts)
     .set({ status: "published", error: null, updatedAt: new Date() })
-    .where(and(eq(socialPosts.id, Number(t(form, "id"))), inArray(socialPosts.status, ["planned", "failed"])));
+    .where(and(eq(socialPosts.id, Number(t(form, "id"))), inArray(socialPosts.status, ["planned", "failed", "inbox"])));
   revalidatePath("/admin/social");
 }
 
@@ -146,4 +151,25 @@ export async function disconnectBuffer(): Promise<ActionResult> {
   await audit(admin.id, "social.disconnect", { type: "settings", id: BUFFER_SETTING });
   revalidatePath("/admin/social");
   return { ok: queued ? "Desconectado. Lo que ya estaba en la cola de Buffer se publicará igual: bórralo allí si no lo quieres." : "Desconectado." };
+}
+
+/** The keys of the shop's registration in Meta or TikTok, needed before connecting accounts. */
+export async function saveNetworkKeys(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("settings");
+  const network = NETWORKS.find((n) => n.key === t(form, "network"))?.key;
+  const id = t(form, "id");
+  if (!network || !id) return { error: "Pega el identificador." };
+  const db = await getDb();
+  if (!(await saveAppKeys(db, network, { id, secret: t(form, "secret"), configId: t(form, "configId") || undefined }, admin.id))) return { error: "Pega también la clave secreta." };
+  await audit(admin.id, "social.keys", { type: "settings", id: network });
+  revalidatePath("/admin/social/accounts");
+  return { ok: `Guardado. Ya puedes conectar cuentas de ${networkLabel(network)}.` };
+}
+
+export async function disconnect(form: FormData) {
+  const admin = await requirePermission("marketing");
+  const id = Number(t(form, "id"));
+  await disconnectAccount(await getDb(), id);
+  await audit(admin.id, "social.disconnect", { type: "social", id });
+  revalidatePath("/admin/social");
 }

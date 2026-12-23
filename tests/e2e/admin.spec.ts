@@ -79,6 +79,28 @@ test("uploads a product photo that then shows on the shop", async () => {
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 });
 
+test("saves a network's keys and sends the person there to connect an account", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  await page.goto("/admin/social/accounts");
+  await page.locator("summary").filter({ hasText: "Instagram" }).click();
+  const form = page.locator("details[open]");
+  await form.getByLabel("Identificador de la app de Instagram").fill("1234");
+  await form.getByLabel("Clave secreta de la app de Instagram").fill("app-secret");
+  await form.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("link", { name: "Conectar Instagram" })).toBeVisible();
+  expect(await page.content()).not.toContain("app-secret");
+
+  const res = await page.request.get("/api/admin/social/connect/instagram", { maxRedirects: 0 });
+  const to = new URL(res.headers().location!);
+  expect(to.origin + to.pathname).toBe("https://www.instagram.com/oauth/authorize");
+  expect(to.searchParams.get("client_id")).toBe("1234");
+  expect(to.searchParams.get("redirect_uri")).toMatch(/\/api\/admin\/social\/callback\/instagram$/);
+
+  // Coming back with a state that isn't the one just given connects nothing.
+  const forged = await page.request.get("/api/admin/social/callback/instagram?code=x&state=forged", { maxRedirects: 0 });
+  expect(forged.headers().location).toContain("caducado");
+});
+
 test("creates a draft watch with its five photos from a picture", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
   const name = `Prueba estudio ${Date.now()}`;

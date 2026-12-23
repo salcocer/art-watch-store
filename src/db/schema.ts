@@ -288,9 +288,32 @@ export const socialContent = sqliteTable(
   (t) => [index("social_content_product_slug_idx").on(t.productSlug)],
 );
 
+/** An account that authorised the shop to publish on it directly, without Buffer. */
+export const socialAccounts = sqliteTable(
+  "social_accounts",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    network: text().$type<SocialNetwork>().notNull(),
+    /** Its id on the network: connecting it again updates this row. */
+    externalId: text().notNull(),
+    name: text().notNull(),
+    /** Its tokens (JSON), encrypted with ADMIN_SECRET; null once disconnected. */
+    tokensEnc: text(),
+    /** When the access token stops working; null if it doesn't. */
+    expiresAt: at(),
+    /** Why it needs to be connected again. */
+    error: text(),
+    connectedBy: integer().references(() => adminUsers.id, { onDelete: "set null" }),
+    createdAt: now(),
+    updatedAt: now(),
+  },
+  (t) => [uniqueIndex("social_accounts_network_external_id_idx").on(t.network, t.externalId)],
+);
+
 /**
- * One publication on one network. "planned" lives only here; "sending" while it's
- * being handed to Buffer; "queued" is waiting in Buffer.
+ * One publication on one account. "planned" lives only here; "sending" while it's
+ * being handed over; "queued" is waiting in Buffer; "inbox" is a draft in the
+ * person's TikTok app, for them to publish.
  */
 export const socialPosts = sqliteTable(
   "social_posts",
@@ -302,8 +325,13 @@ export const socialPosts = sqliteTable(
     network: text().$type<SocialNetwork>().notNull(),
     text: text().notNull(),
     scheduledAt: at().notNull(),
-    status: text().$type<"planned" | "sending" | "queued" | "published" | "failed">().notNull().default("planned"),
+    status: text().$type<"planned" | "sending" | "queued" | "inbox" | "published" | "failed">().notNull().default("planned"),
+    /** The account it goes to directly (never deleted, only disconnected); null when Buffer publishes it. */
+    accountId: integer().references(() => socialAccounts.id),
     bufferPostId: text(),
+    /** Published directly: what the network calls it, and how far it got. */
+    remoteId: text(),
+    remoteStep: text().$type<"preparing" | "publishing">(),
     error: text(),
     createdAt: now(),
     updatedAt: now(),

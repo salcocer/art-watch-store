@@ -1,67 +1,187 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
-import { Badge, Card, Notice, PageHead } from "@/components/admin/ui";
+import { Badge, Card, Empty, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
+import type { SocialNetwork } from "@/db/schema";
 import { can, requirePermission } from "@/lib/admin/dal";
+import { appsInfo, connectedAccounts } from "@/lib/admin/direct";
 import { bufferAccount, QUEUE_LIMIT } from "@/lib/admin/social";
-import { NETWORKS } from "@/lib/social";
-import { connectBuffer, disconnectBuffer } from "../actions";
+import { callbackUrl } from "@/lib/admin/social-oauth";
+import { networkLabel, NETWORKS } from "@/lib/social";
+import { connectBuffer, disconnect, disconnectBuffer, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
 
-export default async function AccountsPage() {
+const out = (href: string, label: string) => (
+  <a href={href} target="_blank" rel="noreferrer">
+    {label}
+  </a>
+);
+
+/** Where each network gives its keys, and what to fill in there. */
+const SETUP: Record<SocialNetwork, { id: string; secret: string; steps: React.ReactNode[] }> = {
+  instagram: {
+    id: "Identificador de la app de Instagram",
+    secret: "Clave secreta de la app de Instagram",
+    steps: [
+      <>En {out("https://developers.facebook.com/apps", "Meta for Developers")}, crea una app con el caso de uso de Instagram («Administrar mensajes y contenido en Instagram»). Solo es un registro para obtener las claves: no se publica en ninguna tienda.</>,
+      <>En la configuración de la API con inicio de sesión de Instagram, pega la dirección de vuelta de abajo y copia de ahí las dos claves (son distintas de las de Facebook).</>,
+      <>En «Roles de la app», añade cada cuenta como tester de Instagram, también las de otras personas. Cada una acepta la invitación en su Instagram.</>,
+      <>La cuenta de Instagram tiene que ser de empresa o de creador.</>,
+    ],
+  },
+  facebook: {
+    id: "Identificador de la app",
+    secret: "Clave secreta de la app",
+    steps: [
+      <>En la misma app de Meta, añade el caso de uso para administrar páginas, con los permisos pages_show_list, pages_read_engagement y pages_manage_posts, y pega la dirección de vuelta de abajo en el inicio de sesión con Facebook.</>,
+      <>Copia las claves en «Configuración de la app», «Básica», y pon ahí la política de privacidad: https://nanudi.es/policies/privacy-policy</>,
+      <>Quien conecte una página necesita un rol en la app (administrador, desarrollador o tester).</>,
+      <>Pon la app en modo activo («Live»). En modo desarrollo, lo publicado puede verlo solo quien tenga un rol.</>,
+    ],
+  },
+  tiktok: {
+    id: "Client key",
+    secret: "Client secret",
+    steps: [
+      <>En {out("https://developers.tiktok.com/apps", "TikTok for Developers")}, crea una app y, dentro, un «Sandbox»: así no hace falta que TikTok la apruebe.</>,
+      <>Añade los productos Login Kit (con la dirección de vuelta de abajo) y Content Posting API, con el permiso video.upload.</>,
+      <>Verifica el dominio nanudi.es en «URL properties»: TikTok descarga los vídeos de ahí.</>,
+      <>En el Sandbox, añade cada cuenta de TikTok como «target user» (hasta 10) y copia las claves del Sandbox.</>,
+    ],
+  },
+};
+
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string }> }) {
   const admin = await requirePermission("marketing");
-  const account = await bufferAccount(await getDb());
+  const { connected, error } = await searchParams;
+  const db = await getDb();
+  const [buffer, accounts, apps] = await Promise.all([bufferAccount(db), connectedAccounts(db), appsInfo(db)]);
   const owner = can(admin.role, "settings");
 
   return (
     <>
       <PageHead title="Cuentas" sub={<Link href="/admin/social">← Calendario</Link>} />
       <div className="a-stack">
-        <Card title="Redes conectadas">
-          <table className="a-table">
-            <tbody>
+        {connected && <Notice tone="ok">Conectado: {connected}.</Notice>}
+        {error && <Notice tone="error">{error}</Notice>}
+        <Card title="Cuentas conectadas">
+          <div className="a-stack">
+            {accounts.length === 0 && !buffer?.channels.length ? (
+              <Empty>Todavía no hay ninguna.</Empty>
+            ) : (
+              <table className="a-table">
+                <tbody>
+                  {accounts.map((a) => (
+                    <tr key={a.id}>
+                      <td>{networkLabel(a.network)}</td>
+                      <td>
+                        <strong>{a.name}</strong>
+                        {a.error && <div className="a-small a-note-error">{a.error}</div>}
+                      </td>
+                      <td>{a.error ? <Badge tone="red">Volver a conectar</Badge> : <Badge tone="green">Conectada</Badge>}</td>
+                      <td>
+                        <form action={disconnect}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <button className="a-btn a-btn-sm">Desconectar</button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                  {buffer?.channels.map((c) => (
+                    <tr key={c.id}>
+                      <td>{networkLabel(c.service)}</td>
+                      <td>
+                        <strong>{c.name}</strong>
+                      </td>
+                      <td>
+                        <Badge tone="navy">Por Buffer</Badge>
+                      </td>
+                      <td />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="a-actions">
+              {NETWORKS.map((n) =>
+                apps[n.key] ? (
+                  // Not a <Link>: it leaves the site, and mustn't be loaded in advance.
+                  <a key={n.key} className="a-btn a-btn-primary" href={`/api/admin/social/connect/${n.key}`}>
+                    Conectar {n.label}
+                  </a>
+                ) : (
+                  <button key={n.key} className="a-btn" disabled title="Faltan sus claves (abajo)">
+                    Conectar {n.label}
+                  </button>
+                ),
+              )}
+            </div>
+            <p className="a-small a-muted">
+              Puedes conectar todas las que quieras. Para la cuenta de otra persona, que inicie sesión ella al pulsar «Conectar». En Instagram y Facebook se publica solo; en TikTok el vídeo llega a la app como borrador y su dueño pulsa «Publicar».
+            </p>
+          </div>
+        </Card>
+        {owner && (
+          <Card title="Claves de cada red">
+            <div className="a-stack">
+              <p className="a-muted">Se consiguen una sola vez. Se guardan cifradas y la secreta no vuelve a mostrarse.</p>
               {NETWORKS.map((n) => {
-                const channel = account?.channels.find((c) => c.service === n.key);
+                const setup = SETUP[n.key];
                 return (
-                  <tr key={n.key}>
-                    <td>
-                      <strong>{n.label}</strong>
-                    </td>
-                    <td>{channel?.name ?? ""}</td>
-                    <td>{channel ? <Badge tone="green">Conectada</Badge> : <Badge>Sin conectar</Badge>}</td>
-                  </tr>
+                  <details key={n.key}>
+                    <summary>
+                      <strong>{n.label}</strong> {apps[n.key] ? <Badge tone="green">Guardadas</Badge> : <Badge>Faltan</Badge>}
+                    </summary>
+                    <div className="a-stack">
+                      <ol>
+                        {setup.steps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                      <label className="a-field">
+                        <span>Dirección de vuelta (redirect URI)</span>
+                        <input readOnly value={callbackUrl(n.key)} />
+                      </label>
+                      <ActionForm action={saveNetworkKeys} submit="Guardar">
+                        <input type="hidden" name="network" value={n.key} />
+                        <label className="a-field">
+                          <span>{setup.id}</span>
+                          <input name="id" defaultValue={apps[n.key]?.id} autoComplete="off" required />
+                        </label>
+                        <label className="a-field">
+                          <span>{setup.secret}</span>
+                          <input type="password" name="secret" autoComplete="off" placeholder={apps[n.key] ? "Sin cambios" : undefined} />
+                        </label>
+                        {n.key === "facebook" && (
+                          <label className="a-field">
+                            <span>Identificador de configuración (solo si Meta te da «Inicio de sesión con Facebook para empresas»)</span>
+                            <input name="configId" defaultValue={apps.facebook?.configId} autoComplete="off" />
+                          </label>
+                        )}
+                      </ActionForm>
+                    </div>
+                  </details>
                 );
               })}
-            </tbody>
-          </table>
-        </Card>
+            </div>
+          </Card>
+        )}
         <Card title="Buffer">
           <div className="a-stack">
             <p className="a-muted">
-              Buffer es quien publica en las tres redes. Su plan gratuito admite {QUEUE_LIMIT} publicaciones en cola por red: el calendario de aquí no tiene límite y va enviando las siguientes.
+              Opcional: publica en las cuentas conectadas en buffer.com. Su plan gratuito admite {QUEUE_LIMIT} publicaciones en cola por red; el calendario de aquí va enviando las siguientes. La clave se crea en los ajustes de Buffer, apartado «API».
             </p>
-            <ol>
-              <li>
-                Crea la cuenta de Nanudi en{" "}
-                <a href="https://buffer.com" target="_blank" rel="noreferrer">
-                  buffer.com
-                </a>{" "}
-                y conecta ahí Instagram (cuenta de empresa o creador), la página de Facebook y TikTok.
-              </li>
-              <li>En Buffer, entra en los ajustes, apartado «API», y crea una clave.</li>
-              <li>Pégala aquí. Se guarda cifrada y no vuelve a mostrarse.</li>
-            </ol>
             {owner ? (
               <>
-                <ActionForm action={connectBuffer} submit={account ? "Volver a conectar" : "Conectar"}>
+                <ActionForm action={connectBuffer} submit={buffer ? "Volver a conectar" : "Conectar"}>
                   <label className="a-field">
                     <span>Clave de la API de Buffer</span>
                     <input type="password" name="key" autoComplete="off" />
                   </label>
                 </ActionForm>
-                {account && <ActionForm action={disconnectBuffer} submit="Desconectar" buttonClass="a-btn a-btn-danger" />}
+                {buffer && <ActionForm action={disconnectBuffer} submit="Desconectar" buttonClass="a-btn a-btn-danger" />}
               </>
             ) : (
               <Notice tone="info">Solo una cuenta de propietario puede conectar Buffer.</Notice>

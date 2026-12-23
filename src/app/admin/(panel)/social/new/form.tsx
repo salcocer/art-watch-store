@@ -17,7 +17,22 @@ export type Option = {
   captions: Record<SocialNetwork, string>;
 };
 
-export function ScheduleForm({ options, chosen, day }: { options: Option[]; chosen: number; day: string }) {
+export type AccountOption = { id: number; network: SocialNetwork; name: string; error: string | null };
+
+export function ScheduleForm({
+  options,
+  chosen,
+  accounts,
+  inBuffer,
+  day,
+}: {
+  options: Option[];
+  chosen: number;
+  accounts: AccountOption[];
+  /** The account Buffer publishes on, per network. */
+  inBuffer: Partial<Record<SocialNetwork, string>>;
+  day: string;
+}) {
   const [id, setId] = useState(chosen);
   const content = options.find((o) => o.id === id)!;
   return (
@@ -43,15 +58,28 @@ export function ScheduleForm({ options, chosen, day }: { options: Option[]; chos
             <input type="time" name="time" defaultValue="19:00" required />
           </label>
         </div>
-        {NETWORKS.map((n) => (
-          // Keyed by the piece, so the texts change with it.
-          <div className="a-field" key={`${id}-${n.key}`}>
-            <label className="a-check">
-              <input type="checkbox" name={`on_${n.key}`} defaultChecked /> {n.label}
-            </label>
-            <textarea name={`text_${n.key}`} rows={4} defaultValue={content.captions[n.key]} aria-label={`Texto para ${n.label}`} />
-          </div>
-        ))}
+        {NETWORKS.map((n) => {
+          const own = accounts.filter((a) => a.network === n.key);
+          return (
+            <div className="a-field" key={n.key}>
+              <strong>{n.label}</strong>
+              {own.map((a) => (
+                <label className="a-check" key={a.id}>
+                  <input type="checkbox" name={`on_account_${a.id}`} defaultChecked={!a.error} disabled={Boolean(a.error)} /> {a.name}
+                  {a.error && <span className="a-small a-muted">hay que volver a conectarla</span>}
+                </label>
+              ))}
+              {(inBuffer[n.key] || !own.length) && (
+                // Unticked next to an own account: it may be the same one, and it would go out twice.
+                <label className="a-check">
+                  <input type="checkbox" name={`on_${n.key}`} defaultChecked={!own.length} /> {inBuffer[n.key] ? `${inBuffer[n.key]} (por Buffer)` : n.label}
+                </label>
+              )}
+              {/* Keyed by the piece, so the text changes with it. */}
+              <textarea key={id} name={`text_${n.key}`} rows={4} defaultValue={content.captions[n.key]} aria-label={`Texto para ${n.label}`} />
+            </div>
+          );
+        })}
       </ActionForm>
       <div>
         <Preview key={id} content={content} />

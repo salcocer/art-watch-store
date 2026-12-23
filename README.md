@@ -433,7 +433,7 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Marketing | `/admin/marketing` | Discount codes (created in Stripe), sales, homepage, newsletter list (CSV), abandoned checkouts |
 
 **The home page** (Marketing → Portada) is ten sections, listed in `src/lib/home-sections.ts`: slideshow, collections carousel, For Her banner, three cards, photo-and-text blocks, favorites, featured watch, statement, mosaic and the trust bar. Each can be hidden, and its texts (Spanish and English), links and photo changed; cards and blocks can be hidden one by one. Saved sections are kept in the `home-sections` settings row; sections nobody has saved follow `src/i18n/es.ts` and `en.ts`. Hiding the slideshow gives the home page a normal white header.
-| Redes | `/admin/social` | Calendar of what goes out on Instagram, TikTok and Facebook. The reels and carousel made on a watch's page are kept with it and scheduled from there. Publishing goes through Buffer: **Cuentas** takes the account's API key (stored encrypted with `ADMIN_SECRET`). The calendar has no limit; Buffer holds the next 10 per network and gets more on each change and in the daily job (`src/lib/admin/social.ts`) |
+| Redes | `/admin/social` | Calendar of what goes out on Instagram, TikTok and Facebook. The reels and carousel made on a watch's page are kept with it and scheduled from there. It publishes directly on any number of accounts connected in **Cuentas** ([Redes](#redes-publishing-on-social-media)), or through a Buffer account (its API key goes in **Cuentas** too; Buffer holds the next 10 per network and gets more on each change and in the daily job, `src/lib/admin/social.ts`) |
 | Contenido | `/admin/content` | Blog, policy pages (every save keeps the previous version), any text on the site |
 | Analítica | `/admin/analytics` | Visits by source, product views, carts, checkouts, sales |
 | Finanzas | `/admin/finance` | Monthly totals, VAT by country, the €10,000 EU threshold, CSVs for the accountant |
@@ -520,6 +520,18 @@ A Cron Trigger (`wrangler.jsonc`) runs at 07:00 UTC; `custom-worker.ts` turns it
 4. Warns at 70%, 90% and 100% of the €10,000 EU distance-selling threshold.
 5. Cleans up old sign-in attempts, rate-limit counters, expired sessions, and webhook events after 90 days.
 
+### Redes: publishing on social media
+
+A second Cron Trigger, every 5 minutes, calls `GET /api/cron/social` the same way. `src/lib/admin/direct.ts` publishes what's due on the accounts connected in Admin → Redes → Cuentas; `src/lib/admin/networks.ts` talks to each network. Publications without an account of their own go through Buffer and are never touched here.
+
+| Network | How | Limits |
+|---|---|---|
+| Instagram | Instagram API with Instagram Login. Prepared 10 minutes before, published on time | Business or creator accounts, each added to the Meta app as a tester (no App Review needed); 60-day tokens, renewed by the job |
+| Facebook | Reels and photo posts on Pages | Whoever connects the Page has a role on the Meta app, and the app is Live |
+| TikTok | Sent as a draft to the person's TikTok app, where they publish it; a video's text must be pasted there | TikTok only lets audited apps publish publicly, and doesn't audit apps for one's own accounts. Up to 5 unpublished drafts a day per account; nanudi.es must be a verified domain in the TikTok app |
+
+Each network's keys are entered in **Cuentas** (owner only). Keys and account tokens are stored encrypted with `ADMIN_SECRET`: changing it means connecting everything again. A publication whose outcome is unknown is marked as failed, never sent twice.
+
 ## 12. Security
 
 | Area | How |
@@ -543,7 +555,7 @@ On the Cloudflare account **Alealcocer08@gmail.com's Account** (`npx wrangler wh
 | R2 | `nanudi-uploads` (photos), `nanudi-next-cache` (page cache) | `UPLOADS`, `NEXT_INC_CACHE_R2_BUCKET` |
 | Durable Object | `DOQueueHandler` (cache revalidation queue) | `NEXT_CACHE_DO_QUEUE` |
 | Images, Email | | `IMAGES`, `EMAIL` |
-| Cron Trigger | `0 7 * * *` | |
+| Cron Triggers | `0 7 * * *` · `*/5 * * * *` | Daily job · «Redes» |
 
 `keep_vars: true` in `wrangler.jsonc` keeps the variables set in the dashboard when deploying.
 
@@ -589,7 +601,7 @@ Secrets from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
 
 | Suite | Command | Count | Checks |
 |---|---|---|---|
-| Unit | `npm test` | 62 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, encryption, validation, collection rules, upload addresses |
+| Unit | `npm test` | 127 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, encryption, validation, collection rules, upload addresses |
 | Smoke | `npm run test:smoke` | 27 | Over HTTP: every sitemap page in both languages, 404s, redirects, security headers, SEO files, image optimisation, admin redirects, every public API, webhook signatures, the daily job |
 | Browser | `npm run test:e2e` | 15 | Chromium, desktop and phone: cart to payment page, English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a watch created from a picture |
 

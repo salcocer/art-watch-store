@@ -6,7 +6,7 @@ import { decrypt } from "./crypto";
 import { bufferAccount, checkSent, sendPlanned, type Buffer } from "./social";
 
 /** Where Buffer downloads the files from, when an upload's address is relative. */
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://nanudi.es";
+export const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://nanudi.es";
 
 /** The connected Buffer account with its key readable, or null. */
 export async function connectedBuffer(db: DB): Promise<Buffer | null> {

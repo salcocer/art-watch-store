@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { Badge, Card, Empty, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import { requirePermission } from "@/lib/admin/dal";
+import { connectedAccounts } from "@/lib/admin/direct";
 import { bufferAccount, postsBetween } from "@/lib/admin/social";
 import { NETWORKS, POST_STATUS, spainTime } from "@/lib/social";
 import { markPublished, sync } from "./actions";
@@ -27,7 +28,8 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   // A day of slack on each side: the month is Spain's, the database's times are UTC.
   const from = new Date(Date.parse(`${month}-01T00:00:00Z`) - 86400000);
   const to = new Date(Date.parse(`${addMonths(month, 1)}-01T00:00:00Z`) + 86400000);
-  const [rows, account] = await Promise.all([postsBetween(db, from, to), bufferAccount(db)]);
+  const [rows, account, own] = await Promise.all([postsBetween(db, from, to), bufferAccount(db), connectedAccounts(db)]);
+  const broken = own.filter((a) => a.error);
   const posts = rows.map((r) => ({ ...r, ...spainTime(r.post.scheduledAt) })).filter((r) => r.day.startsWith(month));
 
   const first = new Date(`${month}-01T12:00:00Z`);
@@ -47,9 +49,14 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         </Link>
       </PageHead>
       <div className="a-stack">
-        {!account && (
+        {broken.length > 0 && (
+          <Notice tone="error">
+            Hay que volver a conectar: {broken.map((a) => a.name).join(", ")}. <Link href="/admin/social/accounts">Ir a Cuentas</Link>
+          </Notice>
+        )}
+        {!account && !own.length && (
           <Notice tone="info">
-            Buffer todavía no está conectado: puedes planear el calendario, pero nada se publica solo. <Link href="/admin/social/accounts">Conectar las cuentas</Link>
+            Todavía no hay cuentas conectadas: puedes planear el calendario, pero nada se publica solo. <Link href="/admin/social/accounts">Conectar las cuentas</Link>
           </Notice>
         )}
         <Card
@@ -87,7 +94,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                 {posts
                   .filter((p) => p.day === day)
                   .map((p) => (
-                    <Link key={p.post.id} className={`a-chip a-badge-${POST_STATUS[p.post.status].tone}`} href={`/admin/social/${p.post.id}`} title={`${p.content.title} · ${POST_STATUS[p.post.status].label}`}>
+                    <Link key={p.post.id} className={`a-chip a-badge-${POST_STATUS[p.post.status].tone}`} href={`/admin/social/${p.post.id}`} title={`${p.content.title}${p.account ? ` · ${p.account}` : ""} · ${POST_STATUS[p.post.status].label}`}>
                       {p.time} {short(p.post.network)} · {p.product?.name ?? (p.content.productSlug || "Tienda")}
                     </Link>
                   ))}
@@ -95,7 +102,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
             ))}
           </div>
         </Card>
-        <Card title="Publicaciones del mes" action={account ? <ActionForm action={sync} submit="Actualizar" buttonClass="a-btn a-btn-sm" className="a-inline" /> : undefined}>
+        <Card title="Publicaciones del mes" action={account ? <ActionForm action={sync} submit="Actualizar Buffer" buttonClass="a-btn a-btn-sm" className="a-inline" /> : undefined}>
           {posts.length === 0 ? (
             <Empty>Nada programado este mes.</Empty>
           ) : (
@@ -107,7 +114,10 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                       <td>
                         {dayName(p.day)} · {p.time}
                       </td>
-                      <td>{NETWORKS.find((n) => n.key === p.post.network)!.label}</td>
+                      <td>
+                        {NETWORKS.find((n) => n.key === p.post.network)!.label}
+                        {p.account && <div className="a-small a-muted">{p.account}</div>}
+                      </td>
                       <td className="a-wrap">
                         <Link className="a-row-link" href={`/admin/social/${p.post.id}`}>
                           {p.product?.name ?? (p.content.productSlug || "Tienda")}
@@ -120,7 +130,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                         <Badge tone={POST_STATUS[p.post.status].tone}>{POST_STATUS[p.post.status].label}</Badge>
                       </td>
                       <td>
-                        {(p.post.status === "planned" || p.post.status === "failed") && p.post.scheduledAt < new Date() && (
+                        {(p.post.status === "planned" || p.post.status === "failed" || p.post.status === "inbox") && p.post.scheduledAt < new Date() && (
                           <form action={markPublished}>
                             <input type="hidden" name="id" value={p.post.id} />
                             <button className="a-btn a-btn-sm">Ya lo subí</button>

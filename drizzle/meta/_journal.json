@@ -50,6 +50,13 @@
       "when": 1798066699905,
       "tag": "0006_social_first_week",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798067421869,
+      "tag": "0007_social_accounts",
+      "breakpoints": true
     }
   ]
 }
