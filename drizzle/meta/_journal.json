@@ -29,6 +29,13 @@
       "when": 1798060304579,
       "tag": "0003_social",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798066524829,
+      "tag": "0004_minimal_banner",
+      "breakpoints": true
     }
   ]
 }

@@ -285,6 +285,7 @@ export const SEED_COLLECTIONS: SeedCollection[] = [
     description: { es: "Un solo trazo. Nada más.", en: "One stroke. Nothing more." },
     rule: { type: "theme", value: "minimal" },
     art: T.minimal,
+    banner: "/images/collections/minimal-mountains.jpg",
   },
   {
     slug: "anime",
