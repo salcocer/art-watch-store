@@ -3,6 +3,7 @@
 // the admin panel (/admin/products), not here.
 
 import type { ArtJson, CollectionRule } from "../schema";
+import { MORE_WATCHES } from "./more-watches";
 
 type L = { es: string; en: string };
 
@@ -264,6 +265,7 @@ export const SEED_PRODUCTS: SeedProduct[] = [
     description: { es: "Caja con tapa de cristal y tres cojines.", en: "A glass-lid box with three cushions." },
     art: { pattern: "enso", colors: ["#f16235", "#c44a24", "#f9f9f9"] },
   },
+  ...MORE_WATCHES,
 ];
 
 export const SEED_COLLECTIONS: SeedCollection[] = [
