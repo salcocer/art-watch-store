@@ -220,6 +220,7 @@ Client-side (`src/lib/cart.ts`), in `localStorage` with a random cart token. The
 - **Photos** go through `next/image` (`components/media.tsx`), resized by the Images binding. Uploads served at `/files/…` are shown as they are (already resized). Without a photo, a drawn placeholder watch is shown; in `npm run dev` it shows the slot's size. [Photo sizes](#photo-sizes).
 - **SEO:** titles and descriptions per page, `hreflang` alternates, share image, favicon, sitemap of every public page in both languages, robots.txt.
 - **Analytics** are the shop's own (Admin → Analítica): anonymous daily counters of visits, product views, add-to-carts and checkouts (`/api/track`). No cookies and no personal data, so no cookie banner is needed.
+- **Weekly visits email:** every Monday from 07:00 UTC, the last seven days (`src/lib/admin/weekly-report.ts`). Recipients are the `weekly_report` row of `settings` (`{"to": "…"}`); add `"test": true` to send one within five minutes.
 
 ## 6. The database
 
