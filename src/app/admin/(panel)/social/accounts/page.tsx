@@ -5,11 +5,11 @@ import { Badge, Card, Empty, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import type { SocialNetwork } from "@/db/schema";
 import { can, requirePermission } from "@/lib/admin/dal";
-import { appsInfo, connectedAccounts } from "@/lib/admin/direct";
+import { appsInfo, connectedAccounts, pendingAccounts } from "@/lib/admin/direct";
 import { bufferAccount, QUEUE_LIMIT } from "@/lib/admin/social";
 import { callbackUrl } from "@/lib/admin/social-oauth";
 import { networkLabel, NETWORKS } from "@/lib/social";
-import { connectBuffer, disconnect, disconnectBuffer, saveNetworkKeys } from "../actions";
+import { connectBuffer, connectChosen, disconnect, disconnectBuffer, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
 
@@ -19,16 +19,20 @@ const out = (href: string, label: string) => (
   </a>
 );
 
+/** Meta's ids. Also keeps out an email filled in by the browser. */
+const NUMERIC = { inputMode: "numeric", pattern: "[0-9]+", title: "Solo números" } as const;
+
 /** Where each network gives its keys, and what to fill in there. */
 const SETUP: Record<SocialNetwork, { id: string; secret: string; steps: React.ReactNode[] }> = {
   instagram: {
-    id: "Identificador de la app de Instagram",
-    secret: "Clave secreta de la app de Instagram",
+    id: "ID de la app de Meta",
+    secret: "Clave secreta de la app de Meta",
     steps: [
-      <>En {out("https://developers.facebook.com/apps", "Meta for Developers")}, crea una app con el caso de uso de Instagram («Administrar mensajes y contenido en Instagram»). Solo es un registro para obtener las claves: no se publica en ninguna tienda.</>,
-      <>En la configuración de la API con inicio de sesión de Instagram, pega la dirección de vuelta de abajo y copia de ahí las dos claves (son distintas de las de Facebook).</>,
-      <>En «Roles de la app», añade cada cuenta como tester de Instagram, también las de otras personas. Cada una acepta la invitación en su Instagram.</>,
-      <>La cuenta de Instagram tiene que ser de empresa o de creador.</>,
+      <>En {out("https://developers.facebook.com/apps", "Meta for Developers")}, abre tu app y entra en «Use cases», «Customize», «API setup with Unified login». Si no aparece, a la app le falta un portfolio comercial. Es solo un registro para obtener las claves: no se publica en ninguna tienda.</>,
+      <>Crea una configuración con token de usuario del sistema, sin caducidad, y la cuenta de Instagram como recurso obligatorio. Deja los permisos instagram_basic, instagram_manage_messages e instagram_content_publish.</>,
+      <>Pega ahí la dirección de vuelta de abajo y copia el ID de configuración.</>,
+      <>El ID y la clave secreta de la app están en «App settings», «Basic».</>,
+      <>Añade cada cuenta como «Instagram Tester», también las de otras personas. Tienen que ser de empresa o de creador, y su dueño acepta la invitación en instagram.com, desde el navegador.</>,
     ],
   },
   facebook: {
@@ -53,11 +57,11 @@ const SETUP: Record<SocialNetwork, { id: string; secret: string; steps: React.Re
   },
 };
 
-export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string }> }) {
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string; choose?: string }> }) {
   const admin = await requirePermission("marketing");
-  const { connected, error } = await searchParams;
+  const { connected, error, choose } = await searchParams;
   const db = await getDb();
-  const [buffer, accounts, apps] = await Promise.all([bufferAccount(db), connectedAccounts(db), appsInfo(db)]);
+  const [buffer, accounts, apps, pending] = await Promise.all([bufferAccount(db), connectedAccounts(db), appsInfo(db), choose ? pendingAccounts(db, admin.id) : null]);
   const owner = can(admin.role, "settings");
 
   return (
@@ -66,6 +70,18 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <div className="a-stack">
         {connected && <Notice tone="ok">Conectado: {connected}.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
+        {choose && !pending && <Notice tone="error">La conexión ha caducado. Vuelve a pulsar «Conectar».</Notice>}
+        {pending && (
+          <Card title={`¿Qué cuentas de ${networkLabel(pending.network)} conectas?`}>
+            <ActionForm action={connectChosen} submit="Conectar las marcadas">
+              {pending.found.map((a) => (
+                <label className="a-check" key={a.externalId}>
+                  <input type="checkbox" name="account" value={a.externalId} /> {a.name}
+                </label>
+              ))}
+            </ActionForm>
+          </Card>
+        )}
         <Card title="Cuentas conectadas">
           <div className="a-stack">
             {accounts.length === 0 && !buffer?.channels.length ? (
@@ -148,16 +164,22 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                         <input type="hidden" name="network" value={n.key} />
                         <label className="a-field">
                           <span>{setup.id}</span>
-                          <input name="id" defaultValue={apps[n.key]?.id} autoComplete="off" required />
+                          <input name="id" defaultValue={apps[n.key]?.id} autoComplete="off" {...(n.key === "tiktok" ? {} : NUMERIC)} required />
                         </label>
                         <label className="a-field">
                           <span>{setup.secret}</span>
-                          <input type="password" name="secret" autoComplete="off" placeholder={apps[n.key] ? "Sin cambios" : undefined} />
+                          <input type="password" name="secret" autoComplete="new-password" placeholder={apps[n.key] ? "Sin cambios" : undefined} />
                         </label>
+                        {n.key === "instagram" && (
+                          <label className="a-field">
+                            <span>ID de configuración (config_id)</span>
+                            <input name="configId" defaultValue={apps.instagram?.configId} autoComplete="off" {...NUMERIC} required />
+                          </label>
+                        )}
                         {n.key === "facebook" && (
                           <label className="a-field">
                             <span>Identificador de configuración (solo si Meta te da «Inicio de sesión con Facebook para empresas»)</span>
-                            <input name="configId" defaultValue={apps.facebook?.configId} autoComplete="off" />
+                            <input name="configId" defaultValue={apps.facebook?.configId} autoComplete="off" {...NUMERIC} />
                           </label>
                         )}
                       </ActionForm>

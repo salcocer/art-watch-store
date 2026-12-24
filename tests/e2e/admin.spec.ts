@@ -84,16 +84,19 @@ test("saves a network's keys and sends the person there to connect an account", 
   await page.goto("/admin/social/accounts");
   await page.locator("summary").filter({ hasText: "Instagram" }).click();
   const form = page.locator("details[open]");
-  await form.getByLabel("Identificador de la app de Instagram").fill("1234");
-  await form.getByLabel("Clave secreta de la app de Instagram").fill("app-secret");
+  await form.getByLabel("ID de la app de Meta", { exact: true }).fill("1234");
+  await form.getByLabel("ID de configuración (config_id)").fill("5678");
+  await form.getByLabel("Clave secreta de la app de Meta").fill("app-secret");
   await form.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("link", { name: "Conectar Instagram" })).toBeVisible();
   expect(await page.content()).not.toContain("app-secret");
 
   const res = await page.request.get("/api/admin/social/connect/instagram", { maxRedirects: 0 });
   const to = new URL(res.headers().location!);
-  expect(to.origin + to.pathname).toBe("https://www.instagram.com/oauth/authorize");
+  expect(to.origin + to.pathname).toBe("https://www.facebook.com/dialog/oauth");
   expect(to.searchParams.get("client_id")).toBe("1234");
+  expect(to.searchParams.get("config_id")).toBe("5678");
+  expect(to.searchParams.has("scope")).toBe(false);
   expect(to.searchParams.get("redirect_uri")).toMatch(/\/api\/admin\/social\/callback\/instagram$/);
 
   // Coming back with a state that isn't the one just given connects nothing.

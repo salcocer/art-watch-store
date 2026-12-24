@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getDb } from "@/db";
 import { audit } from "@/lib/admin/audit";
 import { can, getAdmin } from "@/lib/admin/dal";
-import { appKeys, saveAccounts } from "@/lib/admin/direct";
+import { appKeys, saveAccounts, savePending } from "@/lib/admin/direct";
 import { NetworkError, networks } from "@/lib/admin/networks";
 import { accountsPage, asNetwork, callbackUrl, STATE_COOKIE } from "@/lib/admin/social-oauth";
 import { jsonError } from "@/lib/http";
@@ -32,6 +32,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const found = await networks[network].connect(app, code, callbackUrl(network));
     if (!found.length) return back({ error: "Esa cuenta no administra ninguna página de Facebook donde pueda publicar." });
+    if (found.length > 1) {
+      await savePending(db, network, found, admin.id);
+      return back({ choose: network });
+    }
     await saveAccounts(db, network, found, admin.id);
     await audit(admin.id, "social.connect", { type: "social", id: network }, { accounts: found.map((a) => a.name) });
     return back({ connected: found.map((a) => a.name).join(", ") });

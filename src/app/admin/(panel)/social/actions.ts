@@ -9,7 +9,7 @@ import { products, settings, socialContent, socialPosts } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import * as buffer from "@/lib/admin/buffer";
 import { encrypt } from "@/lib/admin/crypto";
-import { connectedAccounts, disconnectAccount, saveAppKeys } from "@/lib/admin/direct";
+import { clearPending, connectedAccounts, disconnectAccount, pendingAccounts, saveAccounts, saveAppKeys, validKeys } from "@/lib/admin/direct";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { BUFFER_SETTING, replaceContent, withdraw, type NewContent } from "@/lib/admin/social";
 import { connectedBuffer, deleteUploads, syncBuffer } from "@/lib/admin/social-server";
@@ -158,9 +158,12 @@ export async function saveNetworkKeys(_: ActionResult, form: FormData): Promise<
   const admin = await requirePermission("settings");
   const network = NETWORKS.find((n) => n.key === t(form, "network"))?.key;
   const id = t(form, "id");
+  const configId = t(form, "configId") || undefined;
   if (!network || !id) return { error: "Pega el identificador." };
+  if (network === "instagram" && !configId) return { error: "Pega también el ID de configuración." };
+  if (!validKeys(network, { id, configId })) return { error: "Los identificadores de Meta son solo números. Revisa que no se haya rellenado otra cosa." };
   const db = await getDb();
-  if (!(await saveAppKeys(db, network, { id, secret: t(form, "secret"), configId: t(form, "configId") || undefined }, admin.id))) return { error: "Pega también la clave secreta." };
+  if (!(await saveAppKeys(db, network, { id, secret: t(form, "secret"), configId }, admin.id))) return { error: "Pega también la clave secreta." };
   await audit(admin.id, "social.keys", { type: "settings", id: network });
   revalidatePath("/admin/social/accounts");
   return { ok: `Guardado. Ya puedes conectar cuentas de ${networkLabel(network)}.` };
@@ -172,4 +175,22 @@ export async function disconnect(form: FormData) {
   await disconnectAccount(await getDb(), id);
   await audit(admin.id, "social.disconnect", { type: "social", id });
   revalidatePath("/admin/social");
+}
+
+/** After a login that gave several accounts: connects the ones ticked. */
+export async function connectChosen(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("marketing");
+  const db = await getDb();
+  const pending = await pendingAccounts(db, admin.id);
+  if (!pending) return { error: "La conexión ha caducado. Vuelve a pulsar «Conectar»." };
+  // Only what the network gave is looked at: anything else sent is ignored.
+  const ids = form.getAll("account");
+  const chosen = pending.found.filter((a) => ids.includes(a.externalId));
+  if (!chosen.length) return { error: "Elige al menos una cuenta." };
+  await saveAccounts(db, pending.network, chosen, admin.id);
+  await clearPending(db, admin.id);
+  const names = chosen.map((a) => a.name);
+  await audit(admin.id, "social.connect", { type: "social", id: pending.network }, { accounts: names });
+  revalidatePath("/admin/social");
+  redirect(`/admin/social/accounts?${new URLSearchParams({ connected: names.join(", ") })}`);
 }

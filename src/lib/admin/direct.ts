@@ -28,15 +28,19 @@ async function storedApps(db: DB) {
   return (row?.value as StoredApps | undefined) ?? {};
 }
 
+/** Meta's ids are numbers, and Instagram also needs its configuration's: anything else was never a working key. */
+export const validKeys = (network: SocialNetwork, keys: { id: string; configId?: string }) =>
+  network === "tiktok" || (/^\d+$/.test(keys.id) && (keys.configId ? /^\d+$/.test(keys.configId) : network !== "instagram"));
+
 /** The networks whose keys are saved, with what isn't secret about them. */
 export async function appsInfo(db: DB) {
   const apps = await storedApps(db);
-  return Object.fromEntries(Object.entries(apps).map(([k, v]) => [k, { id: v.id, configId: v.configId }])) as Partial<Record<SocialNetwork, { id: string; configId?: string }>>;
+  return Object.fromEntries(Object.entries(apps).filter(([k, v]) => validKeys(k as SocialNetwork, v)).map(([k, v]) => [k, { id: v.id, configId: v.configId }])) as Partial<Record<SocialNetwork, { id: string; configId?: string }>>;
 }
 
 export async function appKeys(db: DB, network: SocialNetwork): Promise<AppKeys | null> {
   const app = (await storedApps(db))[network];
-  return app ? { id: app.id, secret: decrypt(app.secretEnc), configId: app.configId } : null;
+  return app && validKeys(network, app) ? { id: app.id, secret: decrypt(app.secretEnc), configId: app.configId } : null;
 }
 
 /** An empty secret keeps the one already saved. False if there's none. */
@@ -61,6 +65,27 @@ export async function saveAccounts(db: DB, network: SocialNetwork, found: Connec
       .onConflictDoUpdate({ target: [socialAccounts.network, socialAccounts.externalId], set });
   }
 }
+
+// When a login gives several accounts, they wait here for the person to pick.
+const pendingKey = (adminId: number) => `social_pending_${adminId}`;
+const PENDING_MS = 15 * MINUTE;
+type Pending = { network: SocialNetwork; until: number; found: (Omit<Connected, "expiresAt"> & { expiresAt: string | null })[] };
+
+export async function savePending(db: DB, network: SocialNetwork, found: Connected[], adminId: number, now = new Date()) {
+  const value = encrypt(JSON.stringify({ network, until: now.getTime() + PENDING_MS, found }));
+  const key = pendingKey(adminId);
+  await db.insert(settings).values({ key, value, updatedBy: adminId }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: now, updatedBy: adminId } });
+}
+
+export async function pendingAccounts(db: DB, adminId: number, now = new Date()): Promise<{ network: SocialNetwork; found: Connected[] } | null> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, pendingKey(adminId)));
+  if (!row) return null;
+  const { network, until, found } = JSON.parse(decrypt(row.value as string)) as Pending;
+  if (until < now.getTime()) return null;
+  return { network, found: found.map((a) => ({ ...a, expiresAt: a.expiresAt ? new Date(a.expiresAt) : null })) };
+}
+
+export const clearPending = (db: DB, adminId: number) => db.delete(settings).where(eq(settings.key, pendingKey(adminId)));
 
 /** Forgets its tokens. What it published stays in the calendar. */
 export async function disconnectAccount(db: DB, id: number) {

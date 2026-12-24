@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
-import { socialAccounts, socialContent, socialPosts } from "@/db/schema";
-import { appKeys, appsInfo, connectedAccounts, disconnectAccount, publishDirect, renewAccounts, saveAccounts, saveAppKeys, type Networks } from "@/lib/admin/direct";
+import { adminUsers, settings, socialAccounts, socialContent, socialPosts } from "@/db/schema";
+import { appKeys, appsInfo, clearPending, connectedAccounts, disconnectAccount, pendingAccounts, publishDirect, renewAccounts, saveAccounts, saveAppKeys, savePending, type Networks } from "@/lib/admin/direct";
 import { NetworkError, networks, type Network } from "@/lib/admin/networks";
 import { sendPlanned } from "@/lib/admin/social";
 import { testDb } from "./helpers/db";
@@ -170,6 +170,25 @@ describe("accounts and keys", () => {
     expect(JSON.stringify(await appsInfo(db))).not.toContain("shh");
   });
 
+  it("doesn't take as saved Instagram keys that can't work", async () => {
+    await saveAppKeys(db, "instagram", { id: "alguien@example.com", secret: "x" }, null as never);
+    expect(await appKeys(db, "instagram")).toBeNull();
+    expect((await appsInfo(db)).instagram).toBeUndefined();
+    await saveAppKeys(db, "instagram", { id: "1", secret: "x", configId: "2" }, null as never);
+    expect((await appsInfo(db)).instagram).toEqual({ id: "1", configId: "2" });
+  });
+
+  it("keeps the accounts to choose from for a while, encrypted and per person", async () => {
+    const [me] = await db.insert(adminUsers).values({ email: "a@b.c", name: "A", role: "owner", passwordHash: "x" }).returning();
+    await savePending(db, "instagram", [{ externalId: "1", name: "@a", tokens: { access: "secreto" }, expiresAt: at(60) }], me!.id, NOW);
+    expect(await pendingAccounts(db, me!.id, NOW)).toEqual({ network: "instagram", found: [{ externalId: "1", name: "@a", tokens: { access: "secreto" }, expiresAt: at(60) }] });
+    expect(JSON.stringify(await db.select().from(settings))).not.toContain("secreto");
+    expect(await pendingAccounts(db, me!.id + 1, NOW)).toBeNull();
+    expect(await pendingAccounts(db, me!.id, at(16))).toBeNull();
+    await clearPending(db, me!.id);
+    expect(await pendingAccounts(db, me!.id, NOW)).toBeNull();
+  });
+
   it("renews a token about to expire and stores the new one", async () => {
     await saveAppKeys(db, "tiktok", { id: "k", secret: "shh" }, null as never);
     await saveAccounts(db, "tiktok", [{ externalId: "1", name: "n", tokens: { access: "old", refresh: "r1" }, expiresAt: at(-60) }], null as never);
@@ -198,12 +217,35 @@ describe("what each network is asked", () => {
   }
 
   it("Instagram: a reel with its cover, and a carousel from its pictures", async () => {
-    let calls = answers({ id: "c1" });
+    const room = { data: [{ quota_usage: 1, config: { quota_total: 50 } }] };
+    let calls = answers(room, { id: "c1" });
     expect(await networks.instagram.prepare(to, reel)).toBe("c1");
-    expect(calls[0]).toMatchObject({ url: "https://graph.instagram.com/v26.0/9/media", body: { media_type: "REELS", video_url: "https://x/a.mp4", cover_url: "https://x/a.jpg", caption: "hola" } });
-    calls = answers({ id: "a" }, { id: "b" }, { id: "c2" });
+    expect(calls[1]).toMatchObject({ url: "https://graph.facebook.com/v26.0/9/media", body: { media_type: "REELS", video_url: "https://x/a.mp4", cover_url: "https://x/a.jpg", caption: "hola" } });
+    calls = answers(room, { id: "a" }, { id: "b" }, { id: "c2" });
     expect(await networks.instagram.prepare(to, carousel)).toBe("c2");
-    expect(calls[2]!.body).toMatchObject({ media_type: "CAROUSEL", children: "a,b" });
+    expect(calls[3]!.body).toMatchObject({ media_type: "CAROUSEL", children: "a,b" });
+  });
+
+  it("Instagram: stops at the day's limit", async () => {
+    answers({ data: [{ quota_usage: 50, config: { quota_total: 50 } }] });
+    await expect(networks.instagram.prepare(to, reel)).rejects.toMatchObject({ kind: "refused", message: expect.stringContaining("50") });
+  });
+
+  it("Instagram: signs in with the configuration and finds every account", async () => {
+    const app = { id: "1", secret: "shh", configId: "2" };
+    const url = new URL(networks.instagram.authorizeUrl(app, "https://nanudi.es/cb", "st"));
+    expect(url.origin + url.pathname).toBe("https://www.facebook.com/dialog/oauth");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ client_id: "1", config_id: "2", redirect_uri: "https://nanudi.es/cb", response_type: "code", prompt: "login", state: "st" });
+
+    const calls = answers({ access_token: "sys" }, { data: [{ id: "10", username: "a" }], paging: { cursors: { after: "x" } } }, { data: [{ id: "11", username: "b" }], paging: { cursors: { after: "x" } } });
+    expect(await networks.instagram.connect(app, "code", "https://nanudi.es/cb")).toEqual([
+      { externalId: "10", name: "@a", tokens: { access: "sys" }, expiresAt: null },
+      { externalId: "11", name: "@b", tokens: { access: "sys" }, expiresAt: null },
+    ]);
+    expect(new URL(calls[2]!.url).searchParams.get("after")).toBe("x");
+
+    answers({ access_token: "sys", expires_in: 60 }, { data: [] });
+    await expect(networks.instagram.connect(app, "code", "https://nanudi.es/cb")).rejects.toMatchObject({ kind: "refused", message: expect.stringContaining("ninguna cuenta") });
   });
 
   it("Facebook: uploads the reel from its address, then publishes it", async () => {
