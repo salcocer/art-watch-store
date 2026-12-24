@@ -433,7 +433,7 @@ Refunds, price changes, team changes and data exports are recorded in Ajustes �
 | Marketing | `/admin/marketing` | Discount codes (created in Stripe), sales, homepage, newsletter list (CSV), abandoned checkouts |
 
 **The home page** (Marketing → Portada) is ten sections, listed in `src/lib/home-sections.ts`: slideshow, collections carousel, For Her banner, three cards, photo-and-text blocks, favorites, featured watch, statement, mosaic and the trust bar. Each can be hidden, and its texts (Spanish and English), links and photo changed; cards and blocks can be hidden one by one. Saved sections are kept in the `home-sections` settings row; sections nobody has saved follow `src/i18n/es.ts` and `en.ts`. Hiding the slideshow gives the home page a normal white header.
-| Redes | `/admin/social` | Calendar of what goes out on Instagram, TikTok and Facebook. The reels and carousel made on a watch's page are kept with it and scheduled from there. It publishes directly on any number of accounts connected in **Cuentas** ([Redes](#redes-publishing-on-social-media)), or through a Buffer account (its API key goes in **Cuentas** too; Buffer holds the next 10 per network and gets more on each change and in the daily job, `src/lib/admin/social.ts`) |
+| Redes | `/admin/social` | Calendar of what goes out on Instagram, TikTok and Facebook. The reels and carousel made on a watch's page are kept with it and scheduled from there. It publishes directly on any number of accounts connected in **Cuentas** ([Redes](#redes-publishing-on-social-media)) |
 | Contenido | `/admin/content` | Blog, policy pages (every save keeps the previous version), any text on the site |
 | Analítica | `/admin/analytics` | Visits by source, product views, carts, checkouts, sales |
 | Finanzas | `/admin/finance` | Monthly totals, VAT by country, the €10,000 EU threshold, CSVs for the accountant |
@@ -522,7 +522,7 @@ A Cron Trigger (`wrangler.jsonc`) runs at 07:00 UTC; `custom-worker.ts` turns it
 
 ### Redes: publishing on social media
 
-A second Cron Trigger, every 5 minutes, calls `GET /api/cron/social` the same way. `src/lib/admin/direct.ts` publishes what's due on the accounts connected in Admin → Redes → Cuentas; `src/lib/admin/networks.ts` talks to each network. Publications without an account of their own go through Buffer and are never touched here.
+A second Cron Trigger, every 5 minutes, calls `GET /api/cron/social` the same way. `src/lib/admin/direct.ts` publishes what's due on the accounts connected in Admin → Redes → Cuentas; `src/lib/admin/networks.ts` talks to each network. Publications without an account are only noted in the calendar, to publish by hand.
 
 | Network | How | Limits |
 |---|---|---|

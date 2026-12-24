@@ -3,7 +3,6 @@ import type { DB } from "@/db";
 import { adminUsers, settings, socialAccounts, socialContent, socialPosts } from "@/db/schema";
 import { appKeys, appsInfo, clearPending, connectedAccounts, disconnectAccount, pendingAccounts, publishDirect, renewAccounts, saveAccounts, saveAppKeys, savePending, type Networks } from "@/lib/admin/direct";
 import { NetworkError, networks, type Network } from "@/lib/admin/networks";
-import { moveFromBuffer, sendPlanned } from "@/lib/admin/social";
 import { testDb } from "./helpers/db";
 
 let db: DB;
@@ -135,52 +134,13 @@ describe("publishing directly", () => {
     expect(net.prepare).not.toHaveBeenCalled();
   });
 
-  it("keeps Buffer's publications and its own apart", async () => {
-    const soon = new Date(Date.now() + 3600_000);
-    const { id } = await plan(soon);
-    const [own] = await db.select().from(socialPosts);
-    const buffer = { createPost: vi.fn(async () => "buf"), getPost: vi.fn(), deletePost: vi.fn() };
-    const account = { key: "k", channels: [{ id: "c", name: "nanudi", service: "instagram" as const }] };
-    expect(await sendPlanned(db, account, SITE, buffer as never)).toEqual({ sent: 0, failed: 0 });
-    await db.insert(socialPosts).values({ contentId: own!.contentId, network: "instagram", text: "buffer", scheduledAt: soon });
-    expect(await sendPlanned(db, account, SITE, buffer as never)).toEqual({ sent: 1, failed: 0 });
+  it("leaves what's to be published by hand alone", async () => {
+    await plan(at(0));
+    await db.update(socialPosts).set({ accountId: null });
     const net = fake();
-    await publishDirect(db, SITE, all(net), soon);
-    expect(net.prepare).toHaveBeenCalledTimes(1);
-    expect(id).toBeGreaterThan(0);
-  });
-});
-
-describe("leaving Buffer", () => {
-  it("moves what's to come, and leaves what Buffer won't give back", async () => {
-    const account = await plan(at(600));
-    const [own] = await db.select().from(socialPosts);
-    const base = { contentId: own!.contentId, network: "instagram" as const, text: "" };
-    await db.delete(socialPosts);
-    await db.insert(socialPosts).values([
-      { ...base, text: "cola", scheduledAt: at(60), status: "queued", bufferPostId: "b1" },
-      { ...base, text: "atascada", scheduledAt: at(61), status: "queued", bufferPostId: "b2" },
-      { ...base, text: "planeada", scheduledAt: at(62) },
-      { ...base, text: "saliendo", scheduledAt: at(2), status: "queued", bufferPostId: "b3" },
-      { ...base, text: "salida", scheduledAt: at(-60), status: "published" },
-      { ...base, text: "sin cuenta", network: "tiktok", scheduledAt: at(63) },
-    ]);
-    const deletePost = vi.fn(async (_: string, id: string) => {
-      if (id === "b2") throw new Error("no se puede");
-    });
-    const result = await moveFromBuffer(db, { key: "k", channels: [] }, { createPost: vi.fn(), getPost: vi.fn(), deletePost } as never, NOW);
-    expect(result.moved).toBe(2);
-    expect(result.left).toHaveLength(2);
-    const posts = Object.fromEntries((await db.select().from(socialPosts)).map((p) => [p.text, [p.status, p.accountId, p.bufferPostId]]));
-    expect(posts).toEqual({
-      cola: ["planned", account.id, null],
-      atascada: ["queued", null, "b2"],
-      planeada: ["planned", account.id, null],
-      saliendo: ["queued", null, "b3"],
-      salida: ["published", null, null],
-      "sin cuenta": ["planned", null, null],
-    });
-    expect(deletePost).toHaveBeenCalledTimes(2);
+    await publishDirect(db, SITE, all(net), at(0));
+    expect(net.prepare).not.toHaveBeenCalled();
+    expect((await post()).status).toBe("planned");
   });
 });
 
