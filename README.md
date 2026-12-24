@@ -527,7 +527,7 @@ A second Cron Trigger, every 5 minutes, calls `GET /api/cron/social` the same wa
 
 | Network | How | Limits |
 |---|---|---|
-| Instagram | Instagram API with Unified Login (`config_id`). Prepared 10 minutes before, published on time | Business or creator accounts, each added to the Meta app as a tester (no App Review needed). The token lasts as long as the configuration in Meta says (choose no expiry): it isn't renewed, and a rejected one marks the account «Volver a conectar» |
+| Instagram | Two ways in, each with its own keys: **Conectar Instagram** signs in on Instagram itself, one account at a time (Instagram API with Instagram Login, `/connect/instagram-login`); **Conectar Instagram con Facebook** uses Meta's Unified Login (`config_id`) and brings every account that login manages. Prepared 10 minutes before, published on time | Business or creator accounts, each added to the Meta app as a tester (no App Review needed). Instagram Login tokens last 60 days and are renewed by the job. A Unified Login token lasts as long as the configuration in Meta says (choose no expiry): it isn't renewed, and a rejected one marks the account «Volver a conectar» |
 | Facebook | Reels and photo posts on Pages | Whoever connects the Page has a role on the Meta app, and the app is Live |
 | TikTok | Sent as a draft to the person's TikTok app, where they publish it; a video's text must be pasted there | TikTok only lets audited apps publish publicly, and doesn't audit apps for one's own accounts. Up to 5 unpublished drafts a day per account; nanudi.es must be a verified domain in the TikTok app |
 

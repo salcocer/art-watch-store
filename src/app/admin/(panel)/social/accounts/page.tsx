@@ -3,11 +3,11 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/action-form";
 import { Badge, Card, Empty, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
-import type { SocialNetwork } from "@/db/schema";
 import { can, requirePermission } from "@/lib/admin/dal";
 import { appsInfo, connectedAccounts, pendingAccounts } from "@/lib/admin/direct";
-import { callbackUrl } from "@/lib/admin/social-oauth";
-import { networkLabel, NETWORKS } from "@/lib/social";
+import type { Connector } from "@/lib/admin/networks";
+import { callbackUrl, CONNECTORS } from "@/lib/admin/social-oauth";
+import { networkLabel } from "@/lib/social";
 import { connectChosen, disconnect, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
@@ -22,7 +22,17 @@ const out = (href: string, label: string) => (
 const NUMERIC = { inputMode: "numeric", pattern: "[0-9]+", title: "Solo números" } as const;
 
 /** Where each network gives its keys, and what to fill in there. */
-const SETUP: Record<SocialNetwork, { id: string; secret: string; steps: React.ReactNode[] }> = {
+const SETUP: Record<Connector, { id: string; secret: string; steps: React.ReactNode[] }> = {
+  "instagram-login": {
+    id: "Identificador de la app de Instagram",
+    secret: "Clave secreta de la app de Instagram",
+    steps: [
+      <>En {out("https://developers.facebook.com/apps", "Meta for Developers")}, abre tu app y entra en «Use cases», «Customize», «API setup with Instagram login». Si no aparece, añade a la app el caso de uso de Instagram («Administrar mensajes y contenido en Instagram»).</>,
+      <>En «Set up Instagram business login», pega la dirección de vuelta de abajo y copia de ahí las dos claves de la app de Instagram: son distintas de las de la app de Meta.</>,
+      <>En «Roles de la app», añade cada cuenta como «Instagram Tester», también las de otras personas. Tienen que ser de empresa o de creador, y su dueño acepta la invitación en instagram.com, desde el navegador.</>,
+      <>Luego, cada «Conectar Instagram» pide el usuario y la contraseña de una cuenta de Instagram: púlsalo una vez por cuenta.</>,
+    ],
+  },
   instagram: {
     id: "ID de la app de Meta",
     secret: "Clave secreta de la app de Meta",
@@ -108,21 +118,21 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               </table>
             )}
             <div className="a-actions">
-              {NETWORKS.map((n) =>
-                apps[n.key] ? (
+              {CONNECTORS.map((c) =>
+                apps[c.key] ? (
                   // Not a <Link>: it leaves the site, and mustn't be loaded in advance.
-                  <a key={n.key} className="a-btn a-btn-primary" href={`/api/admin/social/connect/${n.key}`}>
-                    Conectar {n.label}
+                  <a key={c.key} className="a-btn a-btn-primary" href={`/api/admin/social/connect/${c.key}`}>
+                    Conectar {c.label}
                   </a>
                 ) : (
-                  <button key={n.key} className="a-btn" disabled title="Faltan sus claves (abajo)">
-                    Conectar {n.label}
+                  <button key={c.key} className="a-btn" disabled title="Faltan sus claves (abajo)">
+                    Conectar {c.label}
                   </button>
                 ),
               )}
             </div>
             <p className="a-small a-muted">
-              Puedes conectar todas las que quieras. Para la cuenta de otra persona, que inicie sesión ella al pulsar «Conectar». En Instagram y Facebook se publica solo; en TikTok el vídeo llega a la app como borrador y su dueño pulsa «Publicar».
+              Puedes conectar todas las que quieras: pulsa «Conectar» una vez por cuenta. «Conectar Instagram» entra con el usuario de Instagram; «Instagram con Facebook», con quien administra la cuenta en Facebook. Para la cuenta de otra persona, que inicie sesión ella. En Instagram y Facebook se publica solo; en TikTok el vídeo llega a la app como borrador y su dueño pulsa «Publicar».
             </p>
           </div>
         </Card>
@@ -130,7 +140,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           <Card title="Claves de cada red">
             <div className="a-stack">
               <p className="a-muted">Se consiguen una sola vez. Se guardan cifradas y la secreta no vuelve a mostrarse.</p>
-              {NETWORKS.map((n) => {
+              {CONNECTORS.map((n) => {
                 const setup = SETUP[n.key];
                 return (
                   <details key={n.key}>

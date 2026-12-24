@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
 import { adminUsers, settings, socialAccounts, socialContent, socialPosts } from "@/db/schema";
 import { appKeys, appsInfo, clearPending, connectedAccounts, disconnectAccount, pendingAccounts, publishDirect, renewAccounts, saveAccounts, saveAppKeys, savePending, type Networks } from "@/lib/admin/direct";
-import { NetworkError, networks, type Network } from "@/lib/admin/networks";
+import { logins, NetworkError, networks, type Network } from "@/lib/admin/networks";
 import { testDb } from "./helpers/db";
 
 let db: DB;
@@ -169,6 +169,10 @@ describe("accounts and keys", () => {
     expect((await appsInfo(db)).instagram).toBeUndefined();
     await saveAppKeys(db, "instagram", { id: "1", secret: "x", configId: "2" }, null as never);
     expect((await appsInfo(db)).instagram).toEqual({ id: "1", configId: "2" });
+    // Signing in on Instagram itself has its own keys, and no configuration.
+    await saveAppKeys(db, "instagram-login", { id: "3", secret: "y" }, null as never);
+    expect(await appKeys(db, "instagram-login")).toEqual({ id: "3", secret: "y", configId: undefined });
+    expect((await appKeys(db, "instagram"))?.secret).toBe("x");
   });
 
   it("keeps the accounts to choose from for a while, encrypted and per person", async () => {
@@ -190,6 +194,17 @@ describe("accounts and keys", () => {
     await renewAccounts(db, all(fake({ refresh, refreshBeforeMs: 60_000 })), NOW);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledWith(expect.anything(), { access: "old", refresh: "r1" });
+  });
+
+  it("asks an account signed in on Instagram there, and renews it with that login's keys", async () => {
+    await saveAppKeys(db, "instagram-login", { id: "3", secret: "y" }, null as never);
+    await plan(at(5));
+    await saveAccounts(db, "instagram", [{ externalId: "9", name: "@a", tokens: { access: "old", via: "instagram" }, expiresAt: at(60) }], null as never);
+    const refresh = vi.fn(async () => ({ tokens: { access: "new", via: "instagram" as const }, expiresAt: at(120) }));
+    const prepare = vi.fn(async () => "remote");
+    await publishDirect(db, SITE, all(fake({ refresh, refreshBeforeMs: 120 * 60_000, prepare })), NOW);
+    expect(refresh).toHaveBeenCalledWith({ id: "3", secret: "y", configId: undefined }, { access: "old", via: "instagram" });
+    expect(prepare).toHaveBeenCalledWith({ externalId: "9", token: "new", via: "instagram" }, expect.anything());
   });
 });
 
@@ -239,6 +254,29 @@ describe("what each network is asked", () => {
 
     answers({ access_token: "sys", expires_in: 60 }, { data: [] });
     await expect(networks.instagram.connect(app, "code", "https://nanudi.es/cb")).rejects.toMatchObject({ kind: "refused", message: expect.stringContaining("ninguna cuenta") });
+  });
+
+  it("Instagram: signs in on Instagram itself, one account each time, and is asked there", async () => {
+    const app = { id: "3", secret: "y" };
+    const url = new URL(logins["instagram-login"].authorizeUrl(app, "https://nanudi.es/cb", "st"));
+    expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
+    expect(url.searchParams.get("force_reauth")).toBe("true");
+
+    const calls = answers({ data: [{ access_token: "short" }] }, { access_token: "long", expires_in: 3600 }, { user_id: 17, username: "otra" });
+    expect(await logins["instagram-login"].connect(app, "code", "https://nanudi.es/cb")).toEqual([
+      { externalId: "17", name: "@otra", tokens: { access: "long", via: "instagram" }, expiresAt: expect.any(Date) },
+    ]);
+    expect(calls[0]).toMatchObject({ url: "https://api.instagram.com/oauth/access_token", body: { grant_type: "authorization_code", code: "code" } });
+
+    const room = { data: [{ quota_usage: 1, config: { quota_total: 50 } }] };
+    const posted = answers(room, { id: "c1" });
+    await networks.instagram.prepare({ ...to, via: "instagram" }, reel);
+    expect(posted.map((c) => new URL(c.url).origin)).toEqual(["https://graph.instagram.com", "https://graph.instagram.com"]);
+
+    answers({ access_token: "renewed", expires_in: 3600 });
+    expect((await networks.instagram.refresh!(app, { access: "long", via: "instagram" })).tokens).toEqual({ access: "renewed", via: "instagram" });
+    // A Unified Login token isn't renewed: it's connected again.
+    await expect(networks.instagram.refresh!(app, { access: "sys" })).rejects.toMatchObject({ kind: "auth" });
   });
 
   it("Facebook: uploads the reel from its address, then publishes it", async () => {

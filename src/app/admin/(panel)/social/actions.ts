@@ -12,7 +12,8 @@ import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { replaceContent, type NewContent } from "@/lib/admin/social";
 import { deleteUploads } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
-import { fromSpainTime, NETWORKS, networkLabel } from "@/lib/social";
+import { asConnector, connectorLabel } from "@/lib/admin/social-oauth";
+import { fromSpainTime, NETWORKS } from "@/lib/social";
 
 const t = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -95,17 +96,17 @@ export async function markPublished(form: FormData) {
 /** The keys of the shop's registration in Meta or TikTok, needed before connecting accounts. */
 export async function saveNetworkKeys(_: ActionResult, form: FormData): Promise<ActionResult> {
   const admin = await requirePermission("settings");
-  const network = NETWORKS.find((n) => n.key === t(form, "network"))?.key;
+  const connector = asConnector(t(form, "network"));
   const id = t(form, "id");
   const configId = t(form, "configId") || undefined;
-  if (!network || !id) return { error: "Pega el identificador." };
-  if (network === "instagram" && !configId) return { error: "Pega también el ID de configuración." };
-  if (!validKeys(network, { id, configId })) return { error: "Los identificadores de Meta son solo números. Revisa que no se haya rellenado otra cosa." };
+  if (!connector || !id) return { error: "Pega el identificador." };
+  if (connector === "instagram" && !configId) return { error: "Pega también el ID de configuración." };
+  if (!validKeys(connector, { id, configId })) return { error: "Los identificadores de Meta son solo números. Revisa que no se haya rellenado otra cosa." };
   const db = await getDb();
-  if (!(await saveAppKeys(db, network, { id, secret: t(form, "secret"), configId }, admin.id))) return { error: "Pega también la clave secreta." };
-  await audit(admin.id, "social.keys", { type: "settings", id: network });
+  if (!(await saveAppKeys(db, connector, { id, secret: t(form, "secret"), configId }, admin.id))) return { error: "Pega también la clave secreta." };
+  await audit(admin.id, "social.keys", { type: "settings", id: connector });
   revalidatePath("/admin/social/accounts");
-  return { ok: `Guardado. Ya puedes conectar cuentas de ${networkLabel(network)}.` };
+  return { ok: `Guardado. Ya puedes conectar cuentas: «Conectar ${connectorLabel(connector)}».` };
 }
 
 export async function disconnect(form: FormData) {

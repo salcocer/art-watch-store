@@ -3,6 +3,7 @@
 // authorise → prepare (the network downloads the files) → check → publish.
 //
 // - Instagram API with Unified Login: https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+//   or with Instagram Login, signing in on Instagram itself: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
 //   and https://developers.facebook.com/documentation/instagram-platform/content-publishing
 // - Facebook Pages: https://developers.facebook.com/docs/video-api/guides/reels-publishing
 // - TikTok, as a draft: https://developers.tiktok.com/docs/en/content-posting-api-get-started-upload-content
@@ -13,6 +14,7 @@ import type { SocialNetwork } from "@/db/schema";
 
 const META_VERSION = "v26.0";
 const FB = `https://graph.facebook.com/${META_VERSION}`;
+const IG = `https://graph.instagram.com/${META_VERSION}`;
 const TT = "https://open.tiktokapis.com/v2";
 
 export class NetworkError extends Error {
@@ -27,9 +29,10 @@ export class NetworkError extends Error {
 
 /** The keys of the shop's registration with a network. */
 export type AppKeys = { id: string; secret: string; configId?: string };
-export type Tokens = { access: string; refresh?: string };
+/** `via: "instagram"`: signed in on Instagram itself, so it's asked there instead of through Facebook. */
+export type Tokens = { access: string; refresh?: string; via?: "instagram" };
 export type Connected = { externalId: string; name: string; tokens: Tokens; expiresAt: Date | null };
-export type Target = { externalId: string; token: string };
+export type Target = { externalId: string; token: string; via?: "instagram" };
 export type Piece = { kind: "reel" | "carousel"; text: string; media: string[]; cover: string | null; coverMs: number | null };
 export type State = { state: "processing" | "ready" | "inbox" | "published" } | { state: "error"; message: string };
 
@@ -76,12 +79,15 @@ async function meta<T>(label: string, method: "GET" | "POST", url: string, param
   return body as T;
 }
 
+/** Where an Instagram account is asked: the same calls, on the host of the login it came from. */
+const igApi = (to: Target) => (to.via === "instagram" ? IG : FB);
+
 /** Instagram allows so many publications a day per account, and says how many are left. */
 async function checkInstagramLimit(to: Target) {
   type Limit = { data?: { quota_usage?: number; config?: { quota_total?: number } }[] };
   let limit: Limit;
   try {
-    limit = await meta<Limit>("Instagram", "GET", `${FB}/${to.externalId}/content_publishing_limit`, { fields: "quota_usage,config", access_token: to.token });
+    limit = await meta<Limit>("Instagram", "GET", `${igApi(to)}/${to.externalId}/content_publishing_limit`, { fields: "quota_usage,config", access_token: to.token });
   } catch (e) {
     if (e instanceof NetworkError && e.kind === "auth") throw e;
     return; // Not knowing isn't a reason not to publish: Instagram checks it too.
@@ -96,8 +102,10 @@ const MAX_PAGES = 10;
 
 // Unified Login gives a system user's token for the accounts the person picks. How
 // long it lasts is set in the configuration (config_id) in Meta; it isn't renewed.
+// Instagram Login (below) gives one account's token for 60 days, renewed here.
 const instagram: Network = {
   leadMs: 10 * 60_000,
+  refreshBeforeMs: 30 * 86400_000,
 
   authorizeUrl: (app, redirect_uri, state) =>
     `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
@@ -142,7 +150,7 @@ const instagram: Network = {
   async prepare(to, piece) {
     await checkInstagramLimit(to);
     const create = async (params: Record<string, string>) =>
-      (await meta<{ id: string }>("Instagram", "POST", `${FB}/${to.externalId}/media`, { ...params, access_token: to.token })).id;
+      (await meta<{ id: string }>("Instagram", "POST", `${igApi(to)}/${to.externalId}/media`, { ...params, access_token: to.token })).id;
     if (piece.kind === "reel")
       return create({
         media_type: "REELS",
@@ -158,7 +166,7 @@ const instagram: Network = {
   },
 
   async check(to, remoteId) {
-    const { status_code, status } = await meta<{ status_code: string; status?: string }>("Instagram", "GET", `${FB}/${remoteId}`, {
+    const { status_code, status } = await meta<{ status_code: string; status?: string }>("Instagram", "GET", `${igApi(to)}/${remoteId}`, {
       fields: "status_code,status",
       access_token: to.token,
     });
@@ -169,8 +177,50 @@ const instagram: Network = {
   },
 
   async publish(to, remoteId) {
-    await meta("Instagram", "POST", `${FB}/${to.externalId}/media_publish`, { creation_id: remoteId, access_token: to.token });
+    await meta("Instagram", "POST", `${igApi(to)}/${to.externalId}/media_publish`, { creation_id: remoteId, access_token: to.token });
     return true;
+  },
+
+  async refresh(_app, tokens) {
+    if (tokens.via !== "instagram") throw new NetworkError("Instagram ya no reconoce la cuenta: vuelve a conectarla.", "auth");
+    const r = await meta<{ access_token: string; expires_in: number }>("Instagram", "GET", "https://graph.instagram.com/refresh_access_token", {
+      grant_type: "ig_refresh_token",
+      access_token: tokens.access,
+    });
+    return { tokens: { access: r.access_token, via: "instagram" }, expiresAt: inSeconds(r.expires_in) };
+  },
+};
+
+/** Connecting an Instagram account by signing in on Instagram, with its username: one account each time. */
+const instagramLogin: Login = {
+  authorizeUrl: (app, redirect_uri, state) =>
+    `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
+      client_id: app.id,
+      redirect_uri,
+      response_type: "code",
+      scope: "instagram_business_basic,instagram_business_content_publish",
+      state,
+      // So a second account can be chosen instead of the one already signed in.
+      force_reauth: "true",
+    })}`,
+
+  async connect(app, code, redirect_uri) {
+    type Short = { access_token: string };
+    const first = await meta<Short & { data?: Short[] }>("Instagram", "POST", "https://api.instagram.com/oauth/access_token", {
+      client_id: app.id,
+      client_secret: app.secret,
+      grant_type: "authorization_code",
+      redirect_uri,
+      code,
+    });
+    const short = first.data?.[0]?.access_token ?? first.access_token;
+    const long = await meta<{ access_token: string; expires_in: number }>("Instagram", "GET", "https://graph.instagram.com/access_token", {
+      grant_type: "ig_exchange_token",
+      client_secret: app.secret,
+      access_token: short,
+    });
+    const me = await meta<{ user_id: string | number; username: string }>("Instagram", "GET", `${IG}/me`, { fields: "user_id,username", access_token: long.access_token });
+    return [{ externalId: String(me.user_id), name: `@${me.username}`, tokens: { access: long.access_token, via: "instagram" }, expiresAt: inSeconds(long.expires_in) }];
   },
 };
 
@@ -344,3 +394,10 @@ const tiktok: Network = {
 };
 
 export const networks: Record<SocialNetwork, Network> = { instagram, facebook, tiktok };
+
+/** A way of connecting accounts, with its own keys: each network's, plus signing in on Instagram itself. */
+export type Connector = SocialNetwork | "instagram-login";
+type Login = Pick<Network, "authorizeUrl" | "connect">;
+export const logins: Record<Connector, Login> = { ...networks, "instagram-login": instagramLogin };
+/** The network its accounts publish on. */
+export const connectorNetwork = (c: Connector): SocialNetwork => (c === "instagram-login" ? "instagram" : c);

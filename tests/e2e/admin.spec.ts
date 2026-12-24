@@ -82,13 +82,13 @@ test("uploads a product photo that then shows on the shop", async () => {
 test("saves a network's keys and sends the person there to connect an account", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
   await page.goto("/admin/social/accounts");
-  await page.locator("summary").filter({ hasText: "Instagram" }).click();
+  await page.locator("summary").filter({ hasText: "Instagram con Facebook" }).click();
   const form = page.locator("details[open]");
   await form.getByLabel("ID de la app de Meta", { exact: true }).fill("1234");
   await form.getByLabel("ID de configuración (config_id)").fill("5678");
   await form.getByLabel("Clave secreta de la app de Meta").fill("app-secret");
   await form.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByRole("link", { name: "Conectar Instagram" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conectar Instagram con Facebook" })).toBeVisible();
   expect(await page.content()).not.toContain("app-secret");
 
   const res = await page.request.get("/api/admin/social/connect/instagram", { maxRedirects: 0 });
@@ -102,6 +102,19 @@ test("saves a network's keys and sends the person there to connect an account", 
   // Coming back with a state that isn't the one just given connects nothing.
   const forged = await page.request.get("/api/admin/social/callback/instagram?code=x&state=forged", { maxRedirects: 0 });
   expect(forged.headers().location).toContain("caducado");
+
+  // Signing in on Instagram itself: its own keys and its own way back.
+  await page.locator("details[open] summary").click();
+  await page.locator("summary").filter({ hasText: "Instagram", hasNotText: "Facebook" }).click();
+  const login = page.locator("details[open]");
+  await login.getByLabel("Identificador de la app de Instagram").fill("4321");
+  await login.getByLabel("Clave secreta de la app de Instagram").fill("ig-secret");
+  await login.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("link", { name: "Conectar Instagram", exact: true })).toBeVisible();
+  const ig = new URL((await page.request.get("/api/admin/social/connect/instagram-login", { maxRedirects: 0 })).headers().location!);
+  expect(ig.origin + ig.pathname).toBe("https://www.instagram.com/oauth/authorize");
+  expect(ig.searchParams.get("client_id")).toBe("4321");
+  expect(ig.searchParams.get("redirect_uri")).toMatch(/\/api\/admin\/social\/callback\/instagram-login$/);
 });
 
 test("creates a draft watch with its five photos from a picture", async () => {

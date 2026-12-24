@@ -1,8 +1,9 @@
 import "server-only";
-import { NETWORKS } from "@/lib/social";
+import type { Connector } from "./networks";
 
 // Connecting an account: /api/admin/social/connect/<network> sends the person to the
-// network, which sends them back to /api/admin/social/callback/<network>.
+// network, which sends them back to /api/admin/social/callback/<network>. Instagram
+// has two ways in: through Facebook (instagram) or on Instagram itself (instagram-login).
 
 export const STATE_COOKIE = "nanudi_social_state";
 
@@ -13,4 +14,12 @@ export const callbackUrl = (network: string) => `${SITE}/api/admin/social/callba
 
 export const accountsPage = (query: Record<string, string> = {}) => `${SITE}/admin/social/accounts?${new URLSearchParams(query)}`;
 
-export const asNetwork = (value: string) => NETWORKS.find((n) => n.key === value)?.key ?? null;
+export const CONNECTORS: { key: Connector; label: string }[] = [
+  { key: "instagram-login", label: "Instagram" },
+  { key: "instagram", label: "Instagram con Facebook" },
+  { key: "tiktok", label: "TikTok" },
+  { key: "facebook", label: "Facebook" },
+];
+
+export const asConnector = (value: string) => CONNECTORS.find((c) => c.key === value)?.key ?? null;
+export const connectorLabel = (key: Connector) => CONNECTORS.find((c) => c.key === key)?.label ?? key;

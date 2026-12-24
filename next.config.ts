@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
   },
+  // `npm run dev` behind a Cloudflare quick tunnel: Instagram and Meta only send people back to an https address.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   async redirects() {
     // The post's old address said "hand-painted"; the dials are printed.
     return ["", "/en"].map((lang) => ({

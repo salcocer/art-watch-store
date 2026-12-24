@@ -8,7 +8,7 @@ import { and, asc, eq, gt, isNotNull, lte } from "drizzle-orm";
 import type { DB } from "@/db";
 import { settings, socialAccounts, socialContent, socialPosts, type SocialNetwork } from "@/db/schema";
 import { decrypt, encrypt } from "./crypto";
-import { NetworkError, networks, type AppKeys, type Connected, type Network, type Piece, type Tokens } from "./networks";
+import { NetworkError, networks, type AppKeys, type Connected, type Connector, type Network, type Piece, type Target, type Tokens } from "./networks";
 
 const MINUTE = 60_000;
 /** Later than this, it's better to ask than to publish out of the blue. */
@@ -21,34 +21,34 @@ export type Account = typeof socialAccounts.$inferSelect;
 export type Networks = Record<SocialNetwork, Network>;
 
 const APPS_SETTING = "social_apps";
-type StoredApps = Partial<Record<SocialNetwork, { id: string; secretEnc: string; configId?: string }>>;
+type StoredApps = Partial<Record<Connector, { id: string; secretEnc: string; configId?: string }>>;
 
 async function storedApps(db: DB) {
   const [row] = await db.select().from(settings).where(eq(settings.key, APPS_SETTING));
   return (row?.value as StoredApps | undefined) ?? {};
 }
 
-/** Meta's ids are numbers, and Instagram also needs its configuration's: anything else was never a working key. */
-export const validKeys = (network: SocialNetwork, keys: { id: string; configId?: string }) =>
-  network === "tiktok" || (/^\d+$/.test(keys.id) && (keys.configId ? /^\d+$/.test(keys.configId) : network !== "instagram"));
+/** Meta's ids are numbers, and Instagram through Facebook also needs its configuration's: anything else was never a working key. */
+export const validKeys = (connector: Connector, keys: { id: string; configId?: string }) =>
+  connector === "tiktok" || (/^\d+$/.test(keys.id) && (keys.configId ? /^\d+$/.test(keys.configId) : connector !== "instagram"));
 
-/** The networks whose keys are saved, with what isn't secret about them. */
+/** The connectors whose keys are saved, with what isn't secret about them. */
 export async function appsInfo(db: DB) {
   const apps = await storedApps(db);
-  return Object.fromEntries(Object.entries(apps).filter(([k, v]) => validKeys(k as SocialNetwork, v)).map(([k, v]) => [k, { id: v.id, configId: v.configId }])) as Partial<Record<SocialNetwork, { id: string; configId?: string }>>;
+  return Object.fromEntries(Object.entries(apps).filter(([k, v]) => validKeys(k as Connector, v)).map(([k, v]) => [k, { id: v.id, configId: v.configId }])) as Partial<Record<Connector, { id: string; configId?: string }>>;
 }
 
-export async function appKeys(db: DB, network: SocialNetwork): Promise<AppKeys | null> {
-  const app = (await storedApps(db))[network];
-  return app && validKeys(network, app) ? { id: app.id, secret: decrypt(app.secretEnc), configId: app.configId } : null;
+export async function appKeys(db: DB, connector: Connector): Promise<AppKeys | null> {
+  const app = (await storedApps(db))[connector];
+  return app && validKeys(connector, app) ? { id: app.id, secret: decrypt(app.secretEnc), configId: app.configId } : null;
 }
 
 /** An empty secret keeps the one already saved. False if there's none. */
-export async function saveAppKeys(db: DB, network: SocialNetwork, keys: AppKeys, adminId: number) {
+export async function saveAppKeys(db: DB, connector: Connector, keys: AppKeys, adminId: number) {
   const apps = await storedApps(db);
-  const secretEnc = keys.secret ? encrypt(keys.secret) : apps[network]?.id === keys.id ? apps[network].secretEnc : null;
+  const secretEnc = keys.secret ? encrypt(keys.secret) : apps[connector]?.id === keys.id ? apps[connector].secretEnc : null;
   if (!secretEnc) return false;
-  const value: StoredApps = { ...apps, [network]: { id: keys.id, secretEnc, ...(keys.configId ? { configId: keys.configId } : {}) } };
+  const value: StoredApps = { ...apps, [connector]: { id: keys.id, secretEnc, ...(keys.configId ? { configId: keys.configId } : {}) } };
   await db.insert(settings).values({ key: APPS_SETTING, value, updatedBy: adminId }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date(), updatedBy: adminId } });
   return true;
 }
@@ -92,12 +92,13 @@ export async function disconnectAccount(db: DB, id: number) {
   await db.update(socialAccounts).set({ tokensEnc: null, expiresAt: null, error: null, updatedAt: new Date() }).where(eq(socialAccounts.id, id));
 }
 
-/** A working access token, renewed when it's about to expire. */
-async function accessToken(db: DB, account: Account, net: Network, now: Date): Promise<string> {
+/** The account as the network is asked for it, with a working token, renewed when it's about to expire. */
+async function accessToken(db: DB, account: Account, net: Network, now: Date): Promise<Target> {
   if (!account.tokensEnc) throw new NetworkError("La cuenta ya no está conectada: vuelve a conectarla en Cuentas.", "auth");
   const tokens = JSON.parse(decrypt(account.tokensEnc)) as Tokens;
-  if (!net.refresh || !account.expiresAt || account.expiresAt.getTime() - now.getTime() > (net.refreshBeforeMs ?? 0)) return tokens.access;
-  const app = await appKeys(db, account.network);
+  const target = (t: Tokens): Target => ({ externalId: account.externalId, token: t.access, ...(t.via ? { via: t.via } : {}) });
+  if (!net.refresh || !account.expiresAt || account.expiresAt.getTime() - now.getTime() > (net.refreshBeforeMs ?? 0)) return target(tokens);
+  const app = await appKeys(db, tokens.via === "instagram" ? "instagram-login" : account.network);
   if (!app) throw new NetworkError("Faltan las claves de esa red en Cuentas.", "refused");
   try {
     const fresh = await net.refresh(app, tokens);
@@ -105,10 +106,10 @@ async function accessToken(db: DB, account: Account, net: Network, now: Date): P
       .update(socialAccounts)
       .set({ tokensEnc: encrypt(JSON.stringify(fresh.tokens)), expiresAt: fresh.expiresAt, updatedAt: new Date() })
       .where(eq(socialAccounts.id, account.id));
-    return fresh.tokens.access;
+    return target(fresh.tokens);
   } catch (e) {
     // Renewing early leaves time: today's token still works.
-    if (account.expiresAt > now) return tokens.access;
+    if (account.expiresAt > now) return target(tokens);
     throw e;
   }
 }
@@ -158,7 +159,7 @@ export async function publishDirect(db: DB, site: string, nets: Networks = netwo
   const target = async (account: Account, net: Network) => {
     // Read again: an earlier publication of this round may have renewed the token.
     const [fresh] = await db.select().from(socialAccounts).where(eq(socialAccounts.id, account.id));
-    return { externalId: account.externalId, token: await accessToken(db, fresh ?? account, net, now) };
+    return accessToken(db, fresh ?? account, net, now);
   };
 
   // 1. What was already handed over.
