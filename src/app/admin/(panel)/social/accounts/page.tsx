@@ -6,10 +6,9 @@ import { getDb } from "@/db";
 import type { SocialNetwork } from "@/db/schema";
 import { can, requirePermission } from "@/lib/admin/dal";
 import { appsInfo, connectedAccounts, pendingAccounts } from "@/lib/admin/direct";
-import { bufferAccount, QUEUE_LIMIT } from "@/lib/admin/social";
 import { callbackUrl } from "@/lib/admin/social-oauth";
 import { networkLabel, NETWORKS } from "@/lib/social";
-import { connectBuffer, connectChosen, disconnect, disconnectBuffer, leaveBuffer, saveNetworkKeys } from "../actions";
+import { connectChosen, disconnect, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
 
@@ -61,7 +60,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const admin = await requirePermission("marketing");
   const { connected, error, choose } = await searchParams;
   const db = await getDb();
-  const [buffer, accounts, apps, pending] = await Promise.all([bufferAccount(db), connectedAccounts(db), appsInfo(db), choose ? pendingAccounts(db, admin.id) : null]);
+  const [accounts, apps, pending] = await Promise.all([connectedAccounts(db), appsInfo(db), choose ? pendingAccounts(db, admin.id) : null]);
   const owner = can(admin.role, "settings");
 
   return (
@@ -84,7 +83,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         )}
         <Card title="Cuentas conectadas">
           <div className="a-stack">
-            {accounts.length === 0 && !buffer?.channels.length ? (
+            {accounts.length === 0 ? (
               <Empty>Todavía no hay ninguna.</Empty>
             ) : (
               <table className="a-table">
@@ -103,18 +102,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                           <button className="a-btn a-btn-sm">Desconectar</button>
                         </form>
                       </td>
-                    </tr>
-                  ))}
-                  {buffer?.channels.map((c) => (
-                    <tr key={c.id}>
-                      <td>{networkLabel(c.service)}</td>
-                      <td>
-                        <strong>{c.name}</strong>
-                      </td>
-                      <td>
-                        <Badge tone="navy">Por Buffer</Badge>
-                      </td>
-                      <td />
                     </tr>
                   ))}
                 </tbody>
@@ -190,27 +177,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
             </div>
           </Card>
         )}
-        <Card title="Buffer">
-          <div className="a-stack">
-            <p className="a-muted">
-              Opcional: publica en las cuentas conectadas en buffer.com. Su plan gratuito admite {QUEUE_LIMIT} publicaciones en cola por red; el calendario de aquí va enviando las siguientes. La clave se crea en los ajustes de Buffer, apartado «API».
-            </p>
-            {owner ? (
-              <>
-                <ActionForm action={connectBuffer} submit={buffer ? "Volver a conectar" : "Conectar"}>
-                  <label className="a-field">
-                    <span>Clave de la API de Buffer</span>
-                    <input type="password" name="key" autoComplete="off" />
-                  </label>
-                </ActionForm>
-                {buffer && accounts.length > 0 && <ActionForm action={leaveBuffer} submit="Pasar lo programado a mis cuentas" />}
-                {buffer && <ActionForm action={disconnectBuffer} submit="Desconectar" buttonClass="a-btn a-btn-danger" />}
-              </>
-            ) : (
-              <Notice tone="info">Solo una cuenta de propietario puede conectar Buffer.</Notice>
-            )}
-          </div>
-        </Card>
       </div>
     </>
   );

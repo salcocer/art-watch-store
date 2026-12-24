@@ -6,7 +6,7 @@ import { SITE } from "@/lib/admin/social-server";
 import { jsonError } from "@/lib/http";
 
 // Every 5 minutes (Cron Trigger → custom-worker.ts): publishes what's due on the
-// accounts connected in «Redes». Buffer's part is in the daily job.
+// accounts connected in «Redes».
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return jsonError("Unauthorized", 401);

@@ -288,7 +288,7 @@ export const socialContent = sqliteTable(
   (t) => [index("social_content_product_slug_idx").on(t.productSlug)],
 );
 
-/** An account that authorised the shop to publish on it directly, without Buffer. */
+/** An account that authorised the shop to publish on it directly. */
 export const socialAccounts = sqliteTable(
   "social_accounts",
   {
@@ -312,8 +312,8 @@ export const socialAccounts = sqliteTable(
 
 /**
  * One publication on one account. "planned" lives only here; "sending" while it's
- * being handed over; "queued" is waiting in Buffer; "inbox" is a draft in the
- * person's TikTok app, for them to publish.
+ * being handed over; "inbox" is a draft in the person's TikTok app, for them to
+ * publish.
  */
 export const socialPosts = sqliteTable(
   "social_posts",
@@ -325,9 +325,10 @@ export const socialPosts = sqliteTable(
     network: text().$type<SocialNetwork>().notNull(),
     text: text().notNull(),
     scheduledAt: at().notNull(),
-    status: text().$type<"planned" | "sending" | "queued" | "inbox" | "published" | "failed">().notNull().default("planned"),
-    /** The account it goes to directly (never deleted, only disconnected); null when Buffer publishes it. */
+    status: text().$type<"planned" | "sending" | "inbox" | "published" | "failed">().notNull().default("planned"),
+    /** The account it goes to directly (never deleted, only disconnected); null when it's published by hand. */
     accountId: integer().references(() => socialAccounts.id),
+    /** Unused since the shop left Buffer. */
     bufferPostId: text(),
     /** Published directly: what the network calls it, and how far it got. */
     remoteId: text(),

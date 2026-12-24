@@ -11,7 +11,7 @@ import { audit } from "@/lib/admin/audit";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { deleteUnsoldProduct } from "@/lib/admin/delete-product";
 import { removeProductSocial, renameProductSocial } from "@/lib/admin/social";
-import { connectedBuffer, deleteUploads } from "@/lib/admin/social-server";
+import { deleteUploads } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
 import { isPhotoSlot, PHOTO_SLOTS, sortPhotos } from "@/lib/photo-slots";
 import { CATALOG_TAG } from "@/lib/catalog-server";
@@ -277,7 +277,7 @@ export async function deleteProduct(_: ActionResult, form: FormData): Promise<Ac
     if (result.reason === "ordered") return { error: "Este producto tiene pedidos y no se puede eliminar. Puedes archivarlo." };
     return { error: "Alguien lo está pagando ahora mismo. Vuelve a intentarlo dentro de una hora." };
   }
-  await deleteUploads(await removeProductSocial(db, slug, await connectedBuffer(db).catch(() => null)));
+  await deleteUploads(await removeProductSocial(db, slug));
   await audit(admin.id, "product.delete", { type: "product", id: slug }, { name: result.name });
   refresh();
   redirect("/admin/products");

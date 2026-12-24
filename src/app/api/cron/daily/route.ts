@@ -5,7 +5,6 @@ import { adminSessions, loginAttempts, orders, products, rateLimits, settings, s
 import { notify } from "@/lib/admin/notify";
 import { eur, orderNumber } from "@/lib/admin/format";
 import { euDistanceSales } from "@/lib/admin/metrics";
-import { syncBuffer } from "@/lib/admin/social-server";
 import { jsonError } from "@/lib/http";
 
 // Runs every morning: the Cron Trigger in wrangler.jsonc calls it from custom-worker.ts
@@ -68,16 +67,7 @@ export async function GET(request: Request) {
   }
   report.euShare = `${Math.round(share * 100)}%`;
 
-  // 5. «Redes»: note what went out and top up Buffer's queue.
-  try {
-    const synced = await syncBuffer(db);
-    if (synced) report.socialSent = synced.sent;
-    if (synced?.failed) await notify("alert", `${synced.failed} publicación(es) no se han podido programar`, "Mira el motivo en Redes.", "/admin/social");
-  } catch (error) {
-    console.error("buffer sync failed", error);
-  }
-
-  // 6. Housekeeping.
+  // 5. Housekeeping.
   await db.delete(loginAttempts).where(lt(loginAttempts.createdAt, new Date(Date.now() - 30 * 86400000)));
   await db.delete(adminSessions).where(lt(adminSessions.expiresAt, now));
   await db.delete(rateLimits).where(lt(rateLimits.windowStart, new Date(Date.now() - 86400000)));

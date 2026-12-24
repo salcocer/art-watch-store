@@ -23,14 +23,11 @@ export function ScheduleForm({
   options,
   chosen,
   accounts,
-  inBuffer,
   day,
 }: {
   options: Option[];
   chosen: number;
   accounts: AccountOption[];
-  /** The account Buffer publishes on, per network. */
-  inBuffer: Partial<Record<SocialNetwork, string>>;
   day: string;
 }) {
   const [id, setId] = useState(chosen);
@@ -69,10 +66,10 @@ export function ScheduleForm({
                   {a.error && <span className="a-small a-muted">hay que volver a conectarla</span>}
                 </label>
               ))}
-              {(inBuffer[n.key] || !own.length) && (
-                // Unticked next to an own account: it may be the same one, and it would go out twice.
+              {!own.length && (
+                // Only noted in the calendar, to publish by hand.
                 <label className="a-check">
-                  <input type="checkbox" name={`on_${n.key}`} defaultChecked={!own.length} /> {inBuffer[n.key] ? `${inBuffer[n.key]} (por Buffer)` : n.label}
+                  <input type="checkbox" name={`on_${n.key}`} defaultChecked /> A mano (sin cuenta conectada)
                 </label>
               )}
               {/* Keyed by the piece, so the text changes with it. */}

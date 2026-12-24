@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionForm } from "@/components/admin/action-form";
 import { Badge, Card, Empty, Notice, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import { requirePermission } from "@/lib/admin/dal";
 import { connectedAccounts } from "@/lib/admin/direct";
-import { bufferAccount, postsBetween } from "@/lib/admin/social";
+import { postsBetween } from "@/lib/admin/social";
 import { NETWORKS, POST_STATUS, spainTime } from "@/lib/social";
-import { markPublished, sync } from "./actions";
+import { markPublished } from "./actions";
 
 export const metadata: Metadata = { title: "Redes" };
 
@@ -28,7 +27,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   // A day of slack on each side: the month is Spain's, the database's times are UTC.
   const from = new Date(Date.parse(`${month}-01T00:00:00Z`) - 86400000);
   const to = new Date(Date.parse(`${addMonths(month, 1)}-01T00:00:00Z`) + 86400000);
-  const [rows, account, own] = await Promise.all([postsBetween(db, from, to), bufferAccount(db), connectedAccounts(db)]);
+  const [rows, own] = await Promise.all([postsBetween(db, from, to), connectedAccounts(db)]);
   const broken = own.filter((a) => a.error);
   const posts = rows.map((r) => ({ ...r, ...spainTime(r.post.scheduledAt) })).filter((r) => r.day.startsWith(month));
 
@@ -54,7 +53,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
             Hay que volver a conectar: {broken.map((a) => a.name).join(", ")}. <Link href="/admin/social/accounts">Ir a Cuentas</Link>
           </Notice>
         )}
-        {!account && !own.length && (
+        {!own.length && (
           <Notice tone="info">
             Todavía no hay cuentas conectadas: puedes planear el calendario, pero nada se publica solo. <Link href="/admin/social/accounts">Conectar las cuentas</Link>
           </Notice>
@@ -102,7 +101,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
             ))}
           </div>
         </Card>
-        <Card title="Publicaciones del mes" action={account ? <ActionForm action={sync} submit="Actualizar Buffer" buttonClass="a-btn a-btn-sm" className="a-inline" /> : undefined}>
+        <Card title="Publicaciones del mes">
           {posts.length === 0 ? (
             <Empty>Nada programado este mes.</Empty>
           ) : (
