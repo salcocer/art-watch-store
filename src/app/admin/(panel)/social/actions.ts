@@ -11,7 +11,7 @@ import * as buffer from "@/lib/admin/buffer";
 import { encrypt } from "@/lib/admin/crypto";
 import { clearPending, connectedAccounts, disconnectAccount, pendingAccounts, saveAccounts, saveAppKeys, validKeys } from "@/lib/admin/direct";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
-import { BUFFER_SETTING, replaceContent, withdraw, type NewContent } from "@/lib/admin/social";
+import { BUFFER_SETTING, moveFromBuffer, replaceContent, withdraw, type NewContent } from "@/lib/admin/social";
 import { connectedBuffer, deleteUploads, syncBuffer } from "@/lib/admin/social-server";
 import { isOurUpload } from "@/lib/admin/storage";
 import { fromSpainTime, NETWORKS, networkLabel } from "@/lib/social";
@@ -193,4 +193,17 @@ export async function connectChosen(_: ActionResult, form: FormData): Promise<Ac
   await audit(admin.id, "social.connect", { type: "social", id: pending.network }, { accounts: names });
   revalidatePath("/admin/social");
   redirect(`/admin/social/accounts?${new URLSearchParams({ connected: names.join(", ") })}`);
+}
+
+/** Hands what's still to come from Buffer to the accounts connected here. */
+export async function leaveBuffer(): Promise<ActionResult> {
+  const admin = await requirePermission("settings");
+  const db = await getDb();
+  const account = await connectedBuffer(db);
+  if (!account) return { error: "Buffer no está conectado." };
+  const { moved, left } = await moveFromBuffer(db, account);
+  await audit(admin.id, "social.leave_buffer", { type: "settings", id: BUFFER_SETTING }, { moved, left });
+  revalidatePath("/admin/social");
+  if (left.length) return { error: `Pasadas: ${moved}. Siguen en Buffer: ${left.join("; ")}` };
+  return { ok: `Pasadas a tus cuentas: ${moved}. En Buffer no queda ninguna.` };
 }

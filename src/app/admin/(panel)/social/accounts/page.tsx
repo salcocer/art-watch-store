@@ -9,7 +9,7 @@ import { appsInfo, connectedAccounts, pendingAccounts } from "@/lib/admin/direct
 import { bufferAccount, QUEUE_LIMIT } from "@/lib/admin/social";
 import { callbackUrl } from "@/lib/admin/social-oauth";
 import { networkLabel, NETWORKS } from "@/lib/social";
-import { connectBuffer, connectChosen, disconnect, disconnectBuffer, saveNetworkKeys } from "../actions";
+import { connectBuffer, connectChosen, disconnect, disconnectBuffer, leaveBuffer, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
 
@@ -203,6 +203,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                     <input type="password" name="key" autoComplete="off" />
                   </label>
                 </ActionForm>
+                {buffer && accounts.length > 0 && <ActionForm action={leaveBuffer} submit="Pasar lo programado a mis cuentas" />}
                 {buffer && <ActionForm action={disconnectBuffer} submit="Desconectar" buttonClass="a-btn a-btn-danger" />}
               </>
             ) : (

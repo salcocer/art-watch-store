@@ -113,6 +113,43 @@ export async function withdraw(post: { bufferPostId: string | null; status: stri
   await client.deletePost(account.key, post.bufferPostId);
 }
 
+/**
+ * Leaves Buffer: what's still to come goes to the accounts connected here, network
+ * by network. What Buffer won't let go of stays with it, so nothing goes out twice.
+ */
+export async function moveFromBuffer(db: DB, account: Buffer, client: BufferClient = buffer, now = new Date()) {
+  const own = await db.select().from(socialAccounts).where(and(isNotNull(socialAccounts.tokensEnc), isNull(socialAccounts.error)));
+  const result = { moved: 0, left: [] as string[] };
+  const coming = await db
+    .select()
+    .from(socialPosts)
+    // Those about to go out are left alone: Buffer may already be on them.
+    .where(and(isNull(socialPosts.accountId), inArray(socialPosts.status, ["planned", "queued"]), gt(socialPosts.scheduledAt, new Date(now.getTime() + 5 * 60 * 1000))))
+    .orderBy(asc(socialPosts.scheduledAt));
+  // The planned ones first: they'd fill the room the others leave in Buffer.
+  for (const status of ["planned", "queued"]) {
+    for (const post of coming.filter((p) => p.status === status)) {
+      const accounts = own.filter((a) => a.network === post.network);
+      if (accounts.length !== 1) {
+        result.left.push(`${post.id}: ${accounts.length ? "hay varias cuentas" : "no hay cuenta"} de ${post.network}`);
+        continue;
+      }
+      try {
+        await withdraw(post, account, client);
+      } catch (e) {
+        result.left.push(`${post.id}: ${e instanceof Error ? e.message : e}`);
+        continue;
+      }
+      await db
+        .update(socialPosts)
+        .set({ status: "planned", accountId: accounts[0]!.id, bufferPostId: null, error: null, updatedAt: new Date() })
+        .where(and(eq(socialPosts.id, post.id), eq(socialPosts.status, post.status)));
+      result.moved++;
+    }
+  }
+  return result;
+}
+
 /** Everything kept for a deleted watch: queued publications are cancelled too. */
 export async function removeProductSocial(db: DB, slug: string, account: Buffer | null, client: BufferClient = buffer) {
   // A piece showing other watches too passes to the next one instead.
