@@ -387,6 +387,20 @@ button {
 }
 
 /* Header */
+.notice-bar {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.below-notice {
+  position: relative;
+}
+
 .header {
   position: relative;
   z-index: 50;

@@ -6,6 +6,7 @@ import { TrackVisit } from "@/components/clear-cart";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { I18nProvider } from "@/components/i18n-provider";
+import { NoticeBar } from "@/components/notice-bar";
 import { SearchModal } from "@/components/search-modal";
 import { LOCALES } from "@/i18n/config";
 import { getDict } from "@/i18n/get";
@@ -46,8 +47,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body suppressHydrationWarning>
         <I18nProvider lang={lang} ui={t.ui}>
           <CatalogProvider data={catalog.data} settings={store}>
-            <Header nav={buildNav(catalog, t, lang)} />
-            <main id="main">{children}</main>
+            <NoticeBar lang={lang} />
+            {/* The home page's header is absolute: keep it below the notice. */}
+            <div className="below-notice">
+              <Header nav={buildNav(catalog, t, lang)} />
+              <main id="main">{children}</main>
+            </div>
             <Footer t={t} lang={lang} store={store} />
             <CartDrawer />
             <SearchModal />
