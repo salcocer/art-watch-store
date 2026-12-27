@@ -69,9 +69,16 @@ const go = async () => (await start()).headers.get("location")!;
 const sessions = () => db.select().from(adminSessions);
 
 describe("signing in", () => {
-  it("takes the place of the password, and still asks for the code", async () => {
+  it("takes the place of the password and the code", async () => {
     const state = google(await go(), "g-ana");
-    expect(await come({ state, code: "c" })).toBe("/admin/login");
+    expect(await come({ state, code: "c" })).toBe("/admin");
+    expect(await sessions()).toMatchObject([{ userId: ana, stage: "full" }]);
+  });
+
+  it("stops at two-factor when it was reset", async () => {
+    await db.update(adminUsers).set({ totpEnabled: false }).where(eq(adminUsers.id, ana));
+    const state = google(await go(), "g-ana");
+    expect(await come({ state, code: "c" })).toBe("/admin/2fa");
     expect(await sessions()).toMatchObject([{ userId: ana, stage: "password" }]);
   });
 

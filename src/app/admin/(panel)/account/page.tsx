@@ -69,14 +69,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 <p>
                   Conectada: <strong>{user.googleEmail}</strong>
                 </p>
-                <p className="a-small a-muted">En la página de entrada, «Continuar con Google» sustituye a tu contraseña. Después te pide el código de tu app, como siempre.</p>
+                <p className="a-small a-muted">En la página de entrada, «Continuar con Google» te deja entrar sin contraseña ni código. Protege esa cuenta de Google con su verificación en dos pasos.</p>
                 <div>
                   <button className="a-btn">Desconectar</button>
                 </div>
               </form>
             ) : (
               <ActionForm action={connectGoogle} submit="Conectar Google" buttonClass="a-btn">
-                <p className="a-small a-muted">Conecta tu cuenta de Google para entrar sin escribir la contraseña. Seguirás necesitando el código de tu app, y tu contraseña seguirá funcionando.</p>
+                <p className="a-small a-muted">Conecta tu cuenta de Google para entrar sin contraseña ni código. Tu contraseña con el código seguirá funcionando.</p>
                 <input name="current" type="password" placeholder="Contraseña" autoComplete="current-password" required />
               </ActionForm>
             )}

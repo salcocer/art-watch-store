@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { settings } from "@/db/schema";
 import { decrypt, encrypt, newToken } from "./crypto";
 
-// Signing in with Google, in place of the password (the authenticator code still follows).
+// Signing in with Google, in place of the password and the authenticator code.
 // /api/admin/google sends the person to Google, which sends them back to
 // /api/admin/google/callback. Only a Google account its owner connected in Mi cuenta
 // gets in, recognised by Google's permanent id: an email address can change hands.

@@ -5,7 +5,7 @@ import { adminUsers } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { getAdmin } from "@/lib/admin/dal";
 import { adminUrl, finishGoogle, googleAccount } from "@/lib/admin/google";
-import { createSession } from "@/lib/admin/session";
+import { createSession, endSession } from "@/lib/admin/session";
 
 /** Where Google sends the person back, to sign in or to connect their account (Mi cuenta). */
 export async function GET(request: NextRequest) {
@@ -43,7 +43,15 @@ export async function GET(request: NextRequest) {
     .from(adminUsers)
     .where(and(eq(adminUsers.googleSub, google.sub), isNull(adminUsers.disabledAt)));
   if (!user) return back("unknown");
-  // Google stands in for the password only: the authenticator code comes next.
-  await createSession(user.id, "password");
-  return NextResponse.redirect(adminUrl(user.totpEnabled ? "/admin/login" : "/admin/2fa"));
+  // Google stands in for the password and the code. Only someone whose two-factor
+  // was reset stops to set it up again, since their password still needs it.
+  await endSession();
+  if (!user.totpEnabled) {
+    await createSession(user.id, "password");
+    return NextResponse.redirect(adminUrl("/admin/2fa"));
+  }
+  await createSession(user.id, "full");
+  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, user.id));
+  await audit(user.id, "auth.login", undefined, { with: "google" });
+  return NextResponse.redirect(adminUrl("/admin"));
 }

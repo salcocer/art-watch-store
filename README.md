@@ -397,9 +397,9 @@ At `/admin`. The team signs in; shoppers have no accounts (they check out as gue
 ### Sign-in
 
 - **First account:** while there are no accounts, `/admin/setup` asks for `ADMIN_SETUP_TOKEN`, then a name, email and password. Everyone else joins by invitation (Ajustes → Equipo): a one-time link, then their own password.
-- **Two-factor is compulsory** for everyone: standard TOTP, so any authenticator app works. Secrets are encrypted with `ADMIN_SECRET`.
-- **Google (optional):** each person connects their Google account once in Mi cuenta (it asks for their password); after that «Continuar con Google» replaces the password, and the authenticator code still follows. People are recognised by Google's permanent account id, never by email, so an account nobody connected can't get in. Setting it up: [Google Cloud](https://console.cloud.google.com/auth/clients) → Google Auth Platform → Clients → **Web application**, with the redirect address `https://nanudi.es/api/admin/google/callback` (locally `http://localhost:3000/api/admin/google/callback`); an owner pastes its id and secret in Ajustes → Equipo (the secret is stored encrypted with `ADMIN_SECRET`); until then the button is hidden. The registration is the "Nanudi Admin" project in Google Cloud. Code: `src/lib/admin/google.ts`.
-- **Sessions:** a random token in the `nanudi_admin` cookie (HttpOnly, SameSite=Lax, Secure); only its SHA-256 is stored. 10 minutes between password (or Google) and code, then 7 days. Signing out or disabling a person ends their sessions.
+- **Two-factor is compulsory** for everyone (signing in with the password asks for it): standard TOTP, so any authenticator app works. Secrets are encrypted with `ADMIN_SECRET`.
+- **Google (optional):** each person connects their Google account once in Mi cuenta (it asks for their password); after that «Continuar con Google» replaces the password and the authenticator code, so that Google account should have its own two-step verification on. People are recognised by Google's permanent account id, never by email, so an account nobody connected can't get in. Setting it up: [Google Cloud](https://console.cloud.google.com/auth/clients) → Google Auth Platform → Clients → **Web application**, with the redirect address `https://nanudi.es/api/admin/google/callback` (locally `http://localhost:3000/api/admin/google/callback`); an owner pastes its id and secret in Ajustes → Equipo (the secret is stored encrypted with `ADMIN_SECRET`); until then the button is hidden. The registration is the "Nanudi Admin" project in Google Cloud. Code: `src/lib/admin/google.ts`.
+- **Sessions:** a random token in the `nanudi_admin` cookie (HttpOnly, SameSite=Lax, Secure); only its SHA-256 is stored. 10 minutes between password and code, then 7 days. Signing out or disabling a person ends their sessions.
 - **Passwords:** scrypt, 12 characters minimum. At most 5 failures per email or address in 15 minutes.
 - **Checks:** `proxy.ts` only redirects; every admin page and action calls `requireAdmin()` or `requirePermission()` itself (`src/lib/admin/dal.ts`). Locked out of two-factor: another owner resets it in Ajustes → Equipo.
 
@@ -539,7 +539,7 @@ Each network's keys are entered in **Cuentas** (owner only). Keys and account to
 | Area | How |
 |---|---|
 | Secrets | Server only (`server-only` imports); Worker secrets in production |
-| Admin | Password or a connected Google account + compulsory two-factor; hashed session tokens; permission checks on every page and action; sign-in attempts limited; audit log |
+| Admin | Password + compulsory two-factor, or a connected Google account; hashed session tokens; permission checks on every page and action; sign-in attempts limited; audit log |
 | Public API | Zod validation; rate limits per address from Cloudflare's `cf-connecting-ip` (contact 5/h, newsletter 10/h, checkout 20/10 min, analytics 300/10 min), stored hashed; hidden spam field on forms |
 | Payments | Prices from the database; webhook signatures verified; events handled once; card data never touches the site |
 | Headers | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, strict referrer; admin pages `noindex` |
@@ -603,7 +603,7 @@ Secrets from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
 
 | Suite | Command | Count | Checks |
 |---|---|---|---|
-| Unit | `npm test` | 143 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, Google sign-in, encryption, validation, collection rules, upload addresses |
+| Unit | `npm test` | 144 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, Google sign-in, encryption, validation, collection rules, upload addresses |
 | Smoke | `npm run test:smoke` | 27 | Over HTTP: every sitemap page in both languages, 404s, redirects, security headers, SEO files, image optimisation, admin redirects, every public API, webhook signatures, the daily job |
 | Browser | `npm run test:e2e` | 15 | Chromium, desktop and phone: cart to payment page, English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a watch created from a picture |
 
