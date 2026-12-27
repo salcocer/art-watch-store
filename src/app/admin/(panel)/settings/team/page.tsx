@@ -6,7 +6,8 @@ import { getDb } from "@/db";
 import { adminInvites, adminUsers } from "@/db/schema";
 import { requirePermission } from "@/lib/admin/dal";
 import { ago, day, ROLE_LABEL } from "@/lib/admin/format";
-import { invite, revokeInvite, updateMember } from "../actions";
+import { googleCallbackUrl, googleClientId } from "@/lib/admin/google";
+import { invite, revokeInvite, saveGoogleLogin, updateMember } from "../actions";
 import { SettingsTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -20,9 +21,10 @@ const ROLE_HELP = {
 export default async function TeamPage() {
   const me = await requirePermission("team");
   const db = await getDb();
-  const [users, invites] = await Promise.all([
+  const [users, invites, googleId] = await Promise.all([
     db.select().from(adminUsers).orderBy(desc(adminUsers.createdAt)),
     db.select().from(adminInvites).where(and(isNull(adminInvites.usedAt), gt(adminInvites.expiresAt, new Date()))),
+    googleClientId(),
   ]);
   return (
     <>
@@ -126,6 +128,25 @@ export default async function TeamPage() {
                 </select>
               </label>
             </ActionForm>
+          </Card>
+          <Card title="Entrar con Google">
+            <p style={{ marginBottom: 10 }}>{googleId ? <Badge tone="green">Activado</Badge> : <Badge>Sin activar</Badge>}</p>
+            <details open={!googleId}>
+              <summary>{googleId ? "Cambiar las claves" : "Pegar las claves de Google"}</summary>
+              <ActionForm action={saveGoogleLogin} submit="Guardar claves" buttonClass="a-btn" resetOnSuccess>
+                <p className="a-small a-muted">
+                  Son las del cliente de Google Cloud con la dirección de vuelta <code>{googleCallbackUrl()}</code>. El secreto se guarda cifrado y no vuelve a mostrarse.
+                </p>
+                <label className="a-field">
+                  <span>ID de cliente</span>
+                  <input name="id" defaultValue={googleId ?? ""} autoComplete="off" required />
+                </label>
+                <label className="a-field">
+                  <span>Secreto del cliente</span>
+                  <input name="secret" type="password" autoComplete="new-password" required />
+                </label>
+              </ActionForm>
+            </details>
           </Card>
           <Card title="Qué puede hacer cada rol">
             {Object.entries(ROLE_HELP).map(([k, v]) => (

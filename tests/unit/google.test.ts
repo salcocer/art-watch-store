@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
-import { adminSessions, adminUsers } from "@/db/schema";
+import { adminSessions, adminUsers, settings } from "@/db/schema";
 import { testDb } from "./helpers/db";
 
 // Signing in to the admin with Google: the whole round trip, with Google itself faked.
@@ -21,7 +21,7 @@ vi.mock("@/db", async (original) => ({ ...(await original<object>()), getDb: asy
 
 import { GET as callback } from "@/app/api/admin/google/callback/route";
 import { GET as start } from "@/app/api/admin/google/route";
-import { startGoogle } from "@/lib/admin/google";
+import { googleClientId, saveGoogleKeys, startGoogle } from "@/lib/admin/google";
 import { createSession } from "@/lib/admin/session";
 
 let db: DB;
@@ -30,13 +30,12 @@ let ana: number;
 
 beforeEach(async () => {
   vi.stubEnv("ADMIN_SECRET", "test-admin-secret-0123456789abcdefghij");
-  vi.stubEnv("GOOGLE_CLIENT_ID", "client");
-  vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
   vi.spyOn(console, "error").mockImplementation(() => {});
   jar.clear();
   ({ db, dispose } = await testDb());
   ctx.db = db;
   ana = await person("ana@nanudi.es", "g-ana");
+  await saveGoogleKeys("client", "secret", ana);
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -108,9 +107,16 @@ describe("signing in", () => {
   });
 
   it("is off without keys", async () => {
-    vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+    await db.delete(settings).where(eq(settings.key, "google_login"));
+    expect(await googleClientId()).toBeNull();
     expect(await go()).toContain("/admin/login?google=off");
   });
+});
+
+it("stores the secret encrypted", async () => {
+  const [row] = await db.select().from(settings).where(eq(settings.key, "google_login"));
+  expect(row!.value).toMatchObject({ id: "client" });
+  expect(JSON.stringify(row!.value)).not.toContain('"secret"');
 });
 
 describe("connecting an account", () => {

@@ -9,6 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import { newToken } from "@/lib/admin/crypto";
 import { requirePermission } from "@/lib/admin/dal";
 import { ROLE_LABEL } from "@/lib/admin/format";
+import { saveGoogleKeys } from "@/lib/admin/google";
 import { endAllSessions } from "@/lib/admin/session";
 import { SETTINGS_TAG } from "@/lib/catalog-server";
 import { sendMail } from "@/lib/mail";
@@ -122,6 +123,19 @@ export async function updateMember(_: ActionResult, form: FormData): Promise<Act
 
   revalidatePath("/admin/settings/team");
   return { ok: "Hecho." };
+}
+
+/** The shop's keys for «Continuar con Google». */
+export async function saveGoogleLogin(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("team");
+  const id = text(form, "id");
+  const secret = text(form, "secret");
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return { error: "El ID de cliente termina en .apps.googleusercontent.com. Revisa que lo has copiado entero." };
+  if (!secret) return { error: "Pega también el secreto del cliente." };
+  await saveGoogleKeys(id, secret, admin.id);
+  await audit(admin.id, "team.google_keys");
+  revalidatePath("/admin/settings/team");
+  return { ok: "Guardado. Ahora cada persona puede conectar su cuenta de Google en Mi cuenta." };
 }
 
 export async function revokeInvite(form: FormData) {

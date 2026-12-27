@@ -1,6 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { getDb } from "@/db";
+import { settings } from "@/db/schema";
 import { decrypt, encrypt, newToken } from "./crypto";
 
 // Signing in with Google, in place of the password (the authenticator code still follows).
@@ -18,13 +21,32 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://nanudi.es").replace(/
 export const googleCallbackUrl = () => `${SITE}${FLOW_PATH}/callback`;
 export const adminUrl = (path: string) => `${SITE}${path}`;
 
-function keys() {
-  const id = process.env.GOOGLE_CLIENT_ID;
-  const secret = process.env.GOOGLE_CLIENT_SECRET;
-  return id && secret ? { id, secret } : null;
+// The shop's registration with Google, pasted in Ajustes → Equipo. The secret is stored encrypted.
+const KEYS_SETTING = "google_login";
+type StoredKeys = { id: string; secretEnc: string };
+
+async function storedKeys() {
+  const db = await getDb();
+  const [row] = await db.select().from(settings).where(eq(settings.key, KEYS_SETTING));
+  return (row?.value as StoredKeys | undefined) ?? null;
 }
 
-export const googleReady = () => keys() !== null;
+async function keys() {
+  const stored = await storedKeys();
+  return stored && { id: stored.id, secret: decrypt(stored.secretEnc) };
+}
+
+/** The saved client's id, which isn't secret; null while there are no keys and the button is hidden. */
+export const googleClientId = async () => (await storedKeys())?.id ?? null;
+
+export async function saveGoogleKeys(id: string, secret: string, adminId: number) {
+  const db = await getDb();
+  const value: StoredKeys = { id, secretEnc: encrypt(secret) };
+  await db
+    .insert(settings)
+    .values({ key: KEYS_SETTING, value, updatedBy: adminId })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date(), updatedBy: adminId } });
+}
 
 type Flow = {
   state: string;
@@ -36,7 +58,7 @@ type Flow = {
 
 /** Remembers this attempt in a cookie and returns Google's address for it; null without keys. */
 export async function startGoogle(connect?: number): Promise<string | null> {
-  const app = keys();
+  const app = await keys();
   if (!app) return null;
   const flow: Flow = { state: newToken().token, nonce: newToken().token, verifier: newToken().token, connect };
   // Encrypted, so nobody can turn a sign-in into a connection and skip the password check.
@@ -76,7 +98,7 @@ export async function finishGoogle(state: string | null): Promise<Flow | null> {
 
 /** Swaps Google's code for the account behind it. Throws when anything doesn't add up. */
 export async function googleAccount(code: string, flow: Flow): Promise<{ sub: string; email: string }> {
-  const app = keys();
+  const app = await keys();
   if (!app) throw new Error("Google sign-in isn't configured");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",

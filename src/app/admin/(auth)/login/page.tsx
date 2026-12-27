@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { adminUsers } from "@/db/schema";
 import { getAdmin } from "@/lib/admin/dal";
-import { googleReady } from "@/lib/admin/google";
+import { googleClientId } from "@/lib/admin/google";
 import { readSession } from "@/lib/admin/session";
 import { LoginForm } from "./login-form";
 
@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="a-card">
         <h1>Nanudi Admin</h1>
         <p>Entra con tu cuenta del equipo.</p>
-        <LoginForm startAtCode={session?.stage === "password"} google={googleReady()} googleError={google ? GOOGLE_ERROR[google] : undefined} />
+        <LoginForm startAtCode={session?.stage === "password"} google={(await googleClientId()) !== null} googleError={google ? GOOGLE_ERROR[google] : undefined} />
       </div>
     </main>
   );

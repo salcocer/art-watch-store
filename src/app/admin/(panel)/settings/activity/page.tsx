@@ -16,6 +16,7 @@ const ACTION: Record<string, string> = {
   "auth.google_connected": "Ha conectado su cuenta de Google para entrar",
   "auth.google_disconnected": "Ha desconectado su cuenta de Google",
   "team.setup_owner": "Ha creado la cuenta de propietario",
+  "team.google_keys": "Ha guardado las claves para entrar con Google",
   "team.invite": "Ha invitado a alguien",
   "team.invite_accepted": "Ha aceptado la invitación",
   "team.invite_revoked": "Ha anulado una invitación",

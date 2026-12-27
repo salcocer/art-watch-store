@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { adminSessions, adminUsers } from "@/db/schema";
 import { can, requireAdmin } from "@/lib/admin/dal";
 import { ago, ROLE_LABEL } from "@/lib/admin/format";
-import { googleReady } from "@/lib/admin/google";
+import { googleClientId } from "@/lib/admin/google";
 import { changePassword, connectGoogle, disconnectGoogle, restartTwoFactor, saveNotifications, signOutOthers } from "./actions";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
@@ -22,9 +22,10 @@ const GOOGLE_RESULT: Record<string, { ok?: boolean; text: string }> = {
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const admin = await requireAdmin();
   const db = await getDb();
-  const [[user], sessions] = await Promise.all([
+  const [[user], sessions, googleOn] = await Promise.all([
     db.select().from(adminUsers).where(eq(adminUsers.id, admin.id)),
     db.select().from(adminSessions).where(eq(adminSessions.userId, admin.id)).orderBy(desc(adminSessions.lastSeenAt)),
+    googleClientId(),
   ]);
   const { google } = await searchParams;
   const result = google ? GOOGLE_RESULT[google] : undefined;
@@ -56,7 +57,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <input name="confirm" type="password" placeholder="Repite la nueva" minLength={12} autoComplete="new-password" required />
           </ActionForm>
         </Card>
-        {(googleReady() || user?.googleSub) && (
+        {(googleOn || user?.googleSub) && (
           <Card title="Entrar con Google">
             {result && (
               <p className={`a-note ${result.ok ? "a-note-ok" : "a-note-error"}`} style={{ marginBottom: 12 }}>

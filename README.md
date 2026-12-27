@@ -137,9 +137,8 @@ Locally in `.env.local` (copy `.env.example`). In production, in Cloudflare → 
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (*build*) | The payment form | `pk_test_…` | `pk_test_…` until Stripe live mode, then `pk_live_…` |
 | `STRIPE_SECRET_KEY` (secret) | Checkout, refunds, codes | `sk_test_…` | `sk_test_…`, then a restricted live key `rk_live_…` |
 | `STRIPE_WEBHOOK_SECRET` (secret) | Webhook signatures | From `stripe listen` | From the Dashboard webhook endpoint |
-| `ADMIN_SECRET` (secret) | Encrypts two-factor secrets and commission links | 32+ random characters | 32+ random characters. **Never change it**: everyone would have to set up two-factor again |
+| `ADMIN_SECRET` (secret) | Encrypts two-factor secrets, commission links and the keys saved in the panel | 32+ random characters | 32+ random characters. **Never change it**: everyone would have to set up two-factor again |
 | `ADMIN_SETUP_TOKEN` (secret) | Creating the first owner account | Any 16+ characters | 16+ random characters |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret) | «Continuar con Google» on the admin sign-in; without them it's hidden | Optional | From Google Cloud ([Sign-in](#sign-in)) |
 | `CRON_SECRET` (secret) | Protects `/api/cron/daily` | Any | Random (the Cron Trigger sends it) |
 | `UPLOADS_PUBLIC_URL` | Address of uploaded photos | Empty (served at `/files/…`) | `https://files.nanudi.es` once the bucket has that domain |
 | `CONTACT_TO` | The shop's inbox: forms, customers' replies | `wrangler.jsonc` → `vars` | `team@nanudi.es` |
@@ -399,7 +398,7 @@ At `/admin`. The team signs in; shoppers have no accounts (they check out as gue
 
 - **First account:** while there are no accounts, `/admin/setup` asks for `ADMIN_SETUP_TOKEN`, then a name, email and password. Everyone else joins by invitation (Ajustes → Equipo): a one-time link, then their own password.
 - **Two-factor is compulsory** for everyone: standard TOTP, so any authenticator app works. Secrets are encrypted with `ADMIN_SECRET`.
-- **Google (optional):** each person connects their Google account once in Mi cuenta (it asks for their password); after that «Continuar con Google» replaces the password, and the authenticator code still follows. People are recognised by Google's permanent account id, never by email, so an account nobody connected can't get in. Setting it up: [Google Cloud](https://console.cloud.google.com/auth/clients) → Google Auth Platform → Clients → **Web application**, with the redirect address `https://nanudi.es/api/admin/google/callback` (locally `http://localhost:3000/api/admin/google/callback`); its id and secret go in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Code: `src/lib/admin/google.ts`.
+- **Google (optional):** each person connects their Google account once in Mi cuenta (it asks for their password); after that «Continuar con Google» replaces the password, and the authenticator code still follows. People are recognised by Google's permanent account id, never by email, so an account nobody connected can't get in. Setting it up: [Google Cloud](https://console.cloud.google.com/auth/clients) → Google Auth Platform → Clients → **Web application**, with the redirect address `https://nanudi.es/api/admin/google/callback` (locally `http://localhost:3000/api/admin/google/callback`); an owner pastes its id and secret in Ajustes → Equipo (the secret is stored encrypted with `ADMIN_SECRET`); until then the button is hidden. The registration is the "Nanudi Admin" project in Google Cloud. Code: `src/lib/admin/google.ts`.
 - **Sessions:** a random token in the `nanudi_admin` cookie (HttpOnly, SameSite=Lax, Secure); only its SHA-256 is stored. 10 minutes between password (or Google) and code, then 7 days. Signing out or disabling a person ends their sessions.
 - **Passwords:** scrypt, 12 characters minimum. At most 5 failures per email or address in 15 minutes.
 - **Checks:** `proxy.ts` only redirects; every admin page and action calls `requireAdmin()` or `requirePermission()` itself (`src/lib/admin/dal.ts`). Locked out of two-factor: another owner resets it in Ajustes → Equipo.
@@ -604,7 +603,7 @@ Secrets from the terminal: `npx wrangler secret put STRIPE_SECRET_KEY`.
 
 | Suite | Command | Count | Checks |
 |---|---|---|---|
-| Unit | `npm test` | 142 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, Google sign-in, encryption, validation, collection rules, upload addresses |
+| Unit | `npm test` | 143 | On real in-memory D1: migrations and seeding, stock holds (incl. racing checkouts), recording paid orders (duplicate and concurrent events, editions, oversold, pending → paid), rate limits; passwords, two-factor, Google sign-in, encryption, validation, collection rules, upload addresses |
 | Smoke | `npm run test:smoke` | 27 | Over HTTP: every sitemap page in both languages, 404s, redirects, security headers, SEO files, image optimisation, admin redirects, every public API, webhook signatures, the daily job |
 | Browser | `npm run test:e2e` | 15 | Chromium, desktop and phone: cart to payment page, English shop, forms; admin from first account and two-factor to a photo upload that loads on the shop, and a watch created from a picture |
 
