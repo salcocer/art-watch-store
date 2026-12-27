@@ -1010,6 +1010,16 @@ textarea:focus {
   color: var(--a-muted);
 }
 
+.a-google {
+  width: 100%;
+  gap: 10px;
+}
+
+.a-auth .a-or {
+  margin: 14px 0;
+  text-align: center;
+}
+
 .a-qr {
   display: grid;
   justify-items: center;

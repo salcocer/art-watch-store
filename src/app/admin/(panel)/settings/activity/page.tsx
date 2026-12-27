@@ -13,6 +13,8 @@ const ACTION: Record<string, string> = {
   "auth.login": "Ha entrado",
   "auth.2fa_enabled": "Ha activado la verificación en dos pasos",
   "auth.password_changed": "Ha cambiado su contraseña",
+  "auth.google_connected": "Ha conectado su cuenta de Google para entrar",
+  "auth.google_disconnected": "Ha desconectado su cuenta de Google",
   "team.setup_owner": "Ha creado la cuenta de propietario",
   "team.invite": "Ha invitado a alguien",
   "team.invite_accepted": "Ha aceptado la invitación",

@@ -9,6 +9,7 @@ import { adminSessions, adminUsers } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
 import { hashPassword, sha256, verifyPassword } from "@/lib/admin/crypto";
 import { requireAdmin } from "@/lib/admin/dal";
+import { startGoogle } from "@/lib/admin/google";
 import { SESSION_COOKIE } from "@/lib/admin/session";
 
 async function currentSessionId() {
@@ -44,6 +45,25 @@ export async function signOutOthers() {
   const admin = await requireAdmin();
   const db = await getDb();
   await db.delete(adminSessions).where(and(eq(adminSessions.userId, admin.id), ne(adminSessions.id, await currentSessionId())));
+  redirect("/admin/account");
+}
+
+/** Lets this person sign in with a Google account. Asks for the password, like any change to how they get in. */
+export async function connectGoogle(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const db = await getDb();
+  const [user] = await db.select().from(adminUsers).where(eq(adminUsers.id, admin.id));
+  if (!user || !(await verifyPassword(String(form.get("current") ?? ""), user.passwordHash))) return { error: "La contraseña no es correcta." };
+  const url = await startGoogle(admin.id);
+  if (!url) return { error: "La entrada con Google todavía no está configurada." };
+  redirect(url);
+}
+
+export async function disconnectGoogle() {
+  const admin = await requireAdmin();
+  const db = await getDb();
+  await db.update(adminUsers).set({ googleSub: null, googleEmail: null }).where(eq(adminUsers.id, admin.id));
+  await audit(admin.id, "auth.google_disconnected");
   redirect("/admin/account");
 }
 

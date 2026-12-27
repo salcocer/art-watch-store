@@ -78,6 +78,13 @@
       "when": 1798305873022,
       "tag": "0010_whatsapp_number",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798382586865,
+      "tag": "0011_google_login",
+      "breakpoints": true
     }
   ]
 }

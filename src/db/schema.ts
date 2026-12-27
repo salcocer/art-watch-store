@@ -26,6 +26,9 @@ export const adminUsers = sqliteTable("admin_users", {
   passwordHash: text().notNull(),
   totpSecret: text(),
   totpEnabled: bool().notNull().default(false),
+  /** The Google account this person signs in with: Google's permanent id for it, and its email to show. */
+  googleSub: text().unique(),
+  googleEmail: text(),
   /** Notification types this person gets by email. */
   notify: json()
     .$type<string[]>()

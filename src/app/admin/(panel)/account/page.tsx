@@ -6,17 +6,28 @@ import { getDb } from "@/db";
 import { adminSessions, adminUsers } from "@/db/schema";
 import { can, requireAdmin } from "@/lib/admin/dal";
 import { ago, ROLE_LABEL } from "@/lib/admin/format";
-import { changePassword, restartTwoFactor, saveNotifications, signOutOthers } from "./actions";
+import { googleReady } from "@/lib/admin/google";
+import { changePassword, connectGoogle, disconnectGoogle, restartTwoFactor, saveNotifications, signOutOthers } from "./actions";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
-export default async function AccountPage() {
+const GOOGLE_RESULT: Record<string, { ok?: boolean; text: string }> = {
+  connected: { ok: true, text: "Cuenta de Google conectada. Ya puedes usarla para entrar." },
+  taken: { text: "Esa cuenta de Google ya la usa otra persona del equipo." },
+  cancelled: { text: "No se ha dado permiso en Google, así que la cuenta no se ha conectado." },
+  expired: { text: "La conexión con Google ha caducado. Vuelve a intentarlo." },
+  failed: { text: "Google no ha podido confirmar la cuenta. Vuelve a intentarlo." },
+};
+
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const admin = await requireAdmin();
   const db = await getDb();
   const [[user], sessions] = await Promise.all([
     db.select().from(adminUsers).where(eq(adminUsers.id, admin.id)),
     db.select().from(adminSessions).where(eq(adminSessions.userId, admin.id)).orderBy(desc(adminSessions.lastSeenAt)),
   ]);
+  const { google } = await searchParams;
+  const result = google ? GOOGLE_RESULT[google] : undefined;
   const types = [
     { key: "order", label: "Pedidos nuevos y pagos fallidos", show: can(admin.role, "orders") },
     { key: "commission", label: "Encargos a medida", show: can(admin.role, "commissions") },
@@ -45,6 +56,31 @@ export default async function AccountPage() {
             <input name="confirm" type="password" placeholder="Repite la nueva" minLength={12} autoComplete="new-password" required />
           </ActionForm>
         </Card>
+        {(googleReady() || user?.googleSub) && (
+          <Card title="Entrar con Google">
+            {result && (
+              <p className={`a-note ${result.ok ? "a-note-ok" : "a-note-error"}`} style={{ marginBottom: 12 }}>
+                {result.text}
+              </p>
+            )}
+            {user?.googleSub ? (
+              <form action={disconnectGoogle} className="a-form">
+                <p>
+                  Conectada: <strong>{user.googleEmail}</strong>
+                </p>
+                <p className="a-small a-muted">En la página de entrada, «Continuar con Google» sustituye a tu contraseña. Después te pide el código de tu app, como siempre.</p>
+                <div>
+                  <button className="a-btn">Desconectar</button>
+                </div>
+              </form>
+            ) : (
+              <ActionForm action={connectGoogle} submit="Conectar Google" buttonClass="a-btn">
+                <p className="a-small a-muted">Conecta tu cuenta de Google para entrar sin escribir la contraseña. Seguirás necesitando el código de tu app, y tu contraseña seguirá funcionando.</p>
+                <input name="current" type="password" placeholder="Contraseña" autoComplete="current-password" required />
+              </ActionForm>
+            )}
+          </Card>
+        )}
         <Card title="Dispositivos con sesión abierta">
           <table className="a-table">
             <tbody>
