@@ -135,7 +135,7 @@ export default async function TeamPage() {
               <summary>{googleId ? "Cambiar las claves" : "Pegar las claves de Google"}</summary>
               <ActionForm action={saveGoogleLogin} submit="Guardar claves" buttonClass="a-btn" resetOnSuccess>
                 <p className="a-small a-muted">
-                  Son las del cliente de Google Cloud con la dirección de vuelta <code>{googleCallbackUrl()}</code>. El secreto se guarda cifrado y no vuelve a mostrarse.
+                  Son las del cliente de Google Cloud con la dirección de vuelta <code style={{ overflowWrap: "anywhere" }}>{googleCallbackUrl()}</code>. El secreto se guarda cifrado y no vuelve a mostrarse.
                 </p>
                 <label className="a-field">
                   <span>ID de cliente</span>
