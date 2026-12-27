@@ -8,7 +8,7 @@ import { appsInfo, connectedAccounts, pendingAccounts } from "@/lib/admin/direct
 import type { Connector } from "@/lib/admin/networks";
 import { callbackUrl, CONNECTORS } from "@/lib/admin/social-oauth";
 import { networkLabel } from "@/lib/social";
-import { connectChosen, disconnect, saveNetworkKeys } from "../actions";
+import { connectBuffer, connectChosen, disconnect, saveNetworkKeys } from "../actions";
 
 export const metadata: Metadata = { title: "Cuentas de redes" };
 
@@ -132,10 +132,25 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               )}
             </div>
             <p className="a-small a-muted">
-              Puedes conectar todas las que quieras: pulsa «Conectar» una vez por cuenta. «Conectar Instagram» entra con el usuario de Instagram; «Instagram con Facebook», con quien administra la cuenta en Facebook. Para la cuenta de otra persona, que inicie sesión ella. En Instagram y Facebook se publica solo; en TikTok el vídeo llega a la app como borrador y su dueño pulsa «Publicar».
+              Puedes conectar todas las que quieras: pulsa «Conectar» una vez por cuenta. «Conectar Instagram» entra con el usuario de Instagram; «Instagram con Facebook», con quien administra la cuenta en Facebook. Para la cuenta de otra persona, que inicie sesión ella. En Instagram y Facebook se publica solo; en TikTok el vídeo llega a la app como borrador y su dueño pulsa «Publicar», salvo que se conecte por Buffer (abajo), que lo publica solo.
             </p>
           </div>
         </Card>
+        {owner && (
+          <Card title="TikTok por Buffer">
+            <div className="a-stack">
+              <p className="a-muted">
+                Buffer puede publicar en TikTok sin que nadie pulse nada. Conecta el TikTok en {out("https://publish.buffer.com/settings/channels", "Buffer")}, crea una clave en su apartado {out("https://publish.buffer.com/settings/api", "API")} y pégala aquí. Se guarda cifrada y no vuelve a mostrarse. Instagram y Facebook no pasan por Buffer.
+              </p>
+              <ActionForm action={connectBuffer} submit="Conectar TikTok por Buffer">
+                <label className="a-field">
+                  <span>Clave de la API de Buffer</span>
+                  <input type="password" name="key" autoComplete="new-password" required />
+                </label>
+              </ActionForm>
+            </div>
+          </Card>
+        )}
         {owner && (
           <Card title="Claves de cada red">
             <div className="a-stack">

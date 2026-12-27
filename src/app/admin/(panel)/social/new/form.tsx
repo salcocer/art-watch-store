@@ -17,7 +17,7 @@ export type Option = {
   captions: Record<SocialNetwork, string>;
 };
 
-export type AccountOption = { id: number; network: SocialNetwork; name: string; error: string | null };
+export type AccountOption = { id: number; network: SocialNetwork; name: string; error: string | null; buffer: boolean };
 
 export function ScheduleForm({
   options,
@@ -57,12 +57,14 @@ export function ScheduleForm({
         </div>
         {NETWORKS.map((n) => {
           const own = accounts.filter((a) => a.network === n.key);
+          // The same TikTok may be connected both ways: ticking both would post it twice.
+          const byBuffer = own.some((a) => a.buffer && !a.error);
           return (
             <div className="a-field" key={n.key}>
               <strong>{n.label}</strong>
               {own.map((a) => (
                 <label className="a-check" key={a.id}>
-                  <input type="checkbox" name={`on_account_${a.id}`} defaultChecked={!a.error} disabled={Boolean(a.error)} /> {a.name}
+                  <input type="checkbox" name={`on_account_${a.id}`} defaultChecked={!a.error && (a.buffer || !byBuffer)} disabled={Boolean(a.error)} /> {a.name}
                   {a.error && <span className="a-small a-muted">hay que volver a conectarla</span>}
                 </label>
               ))}

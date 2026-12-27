@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, Empty, PageHead } from "@/components/admin/ui";
 import { getDb } from "@/db";
 import { products, socialContent } from "@/db/schema";
+import { isBufferAccount } from "@/lib/admin/buffer";
 import { requirePermission } from "@/lib/admin/dal";
 import { connectedAccounts } from "@/lib/admin/direct";
 import { spainTime } from "@/lib/social";
@@ -23,7 +24,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   const options = rows.map(({ content: c, name }) => ({ id: c.id, product: name ?? (c.productSlug || "Tienda"), title: c.title, kind: c.kind, media: c.media, cover: c.cover, captions: c.captions }));
   const chosen =
     options.find((o) => o.id === Number(q.content)) ?? options[Math.max(0, rows.findIndex((r) => r.content.productSlug === q.product))];
-  const accounts = (await connectedAccounts(db)).map((a) => ({ id: a.id, network: a.network, name: a.name, error: a.error }));
+  const accounts = (await connectedAccounts(db)).map((a) => ({ id: a.id, network: a.network, name: a.name, error: a.error, buffer: isBufferAccount(a.externalId) }));
   const next = new Date();
   next.setDate(next.getDate() + 1);
   const tomorrow = spainTime(next).day;

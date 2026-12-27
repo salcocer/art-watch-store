@@ -79,6 +79,13 @@ test("uploads a product photo that then shows on the shop", async () => {
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 });
 
+test("offers connecting TikTok through Buffer", async () => {
+  test.skip(!secret, "Needs the owner account from the earlier test");
+  await page.goto("/admin/social/accounts");
+  await expect(page.getByRole("button", { name: "Conectar TikTok por Buffer" })).toBeVisible();
+  await expect(page.getByLabel("Clave de la API de Buffer")).toHaveAttribute("type", "password");
+});
+
 test("saves a network's keys and sends the person there to connect an account", async () => {
   test.skip(!secret, "Needs the owner account from the earlier test");
   await page.goto("/admin/social/accounts");

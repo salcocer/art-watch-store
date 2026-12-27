@@ -7,6 +7,7 @@ import type { ActionResult } from "@/components/admin/action-form";
 import { getDb } from "@/db";
 import { products, socialContent, socialPosts } from "@/db/schema";
 import { audit } from "@/lib/admin/audit";
+import { bufferAccounts } from "@/lib/admin/buffer";
 import { clearPending, connectedAccounts, disconnectAccount, pendingAccounts, saveAccounts, saveAppKeys, validKeys } from "@/lib/admin/direct";
 import { can, requireAdmin, requirePermission } from "@/lib/admin/dal";
 import { replaceContent, type NewContent } from "@/lib/admin/social";
@@ -107,6 +108,25 @@ export async function saveNetworkKeys(_: ActionResult, form: FormData): Promise<
   await audit(admin.id, "social.keys", { type: "settings", id: connector });
   revalidatePath("/admin/social/accounts");
   return { ok: `Guardado. Ya puedes conectar cuentas: «Conectar ${connectorLabel(connector)}».` };
+}
+
+/** Connects the TikTok accounts of the Buffer account the key belongs to. */
+export async function connectBuffer(_: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requirePermission("settings");
+  const key = t(form, "key");
+  if (!key) return { error: "Pega la clave." };
+  let found;
+  try {
+    found = await bufferAccounts(key);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No se ha podido." };
+  }
+  if (!found.length) return { error: "La clave funciona, pero en esa cuenta de Buffer no hay ningún TikTok. Conéctalo allí y vuelve a probar." };
+  await saveAccounts(await getDb(), "tiktok", found, admin.id);
+  const names = found.map((a) => a.name);
+  await audit(admin.id, "social.connect", { type: "social", id: "buffer" }, { accounts: names });
+  revalidatePath("/admin/social");
+  return { ok: `Conectado: ${names.join(", ")}.` };
 }
 
 export async function disconnect(form: FormData) {

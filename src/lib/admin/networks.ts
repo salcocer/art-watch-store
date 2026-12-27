@@ -8,31 +8,26 @@
 // - Facebook Pages: https://developers.facebook.com/docs/video-api/guides/reels-publishing
 // - TikTok, as a draft: https://developers.tiktok.com/docs/en/content-posting-api-get-started-upload-content
 //   Its rules don't let an app for one's own accounts publish by itself, so the
-//   video lands in the person's TikTok app and they press «Publicar».
+//   video lands in the person's TikTok app and they press «Publicar». Accounts
+//   connected through Buffer (buffer.ts) are published by it, without that step.
 
 import type { SocialNetwork } from "@/db/schema";
+import { viaBuffer } from "./buffer";
+import { NetworkError, request } from "./network-request";
+
+export { NetworkError };
 
 const META_VERSION = "v26.0";
 const FB = `https://graph.facebook.com/${META_VERSION}`;
 const IG = `https://graph.instagram.com/${META_VERSION}`;
 const TT = "https://open.tiktokapis.com/v2";
 
-export class NetworkError extends Error {
-  constructor(
-    message: string,
-    /** "refused": it answered no, so nothing was published. "auth": the same, because the account must be connected again. "unsure": no clear answer. */
-    public kind: "refused" | "auth" | "unsure",
-  ) {
-    super(message);
-  }
-}
-
 /** The keys of the shop's registration with a network. */
 export type AppKeys = { id: string; secret: string; configId?: string };
-/** `via: "instagram"`: signed in on Instagram itself, so it's asked there instead of through Facebook. */
-export type Tokens = { access: string; refresh?: string; via?: "instagram" };
+/** `via: "instagram"`: signed in on Instagram itself, so it's asked there instead of through Facebook. `"buffer"`: a TikTok account Buffer publishes on; the token is its API key. */
+export type Tokens = { access: string; refresh?: string; via?: "instagram" | "buffer" };
 export type Connected = { externalId: string; name: string; tokens: Tokens; expiresAt: Date | null };
-export type Target = { externalId: string; token: string; via?: "instagram" };
+export type Target = { externalId: string; token: string; via?: "instagram" | "buffer" };
 export type Piece = { kind: "reel" | "carousel"; text: string; media: string[]; cover: string | null; coverMs: number | null };
 export type State = { state: "processing" | "ready" | "inbox" | "published" } | { state: "error"; message: string };
 
@@ -55,17 +50,6 @@ export type Network = {
 };
 
 const inSeconds = (s: number) => new Date(Date.now() + s * 1000);
-
-async function request(label: string, url: string, init?: RequestInit): Promise<{ status: number; body: Record<string, unknown> | null }> {
-  try {
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
-    return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
-  } catch (e) {
-    // The error can carry the address, and that the token: only its name is logged.
-    console.error(`${label} unreachable`, e instanceof Error ? e.name : "");
-    throw new NetworkError(`No se ha podido hablar con ${label}.`, "unsure");
-  }
-}
 
 /** A call to Instagram or Facebook. Parameters go in the body, so tokens stay out of addresses. */
 async function meta<T>(label: string, method: "GET" | "POST", url: string, params: Record<string, string>, headers?: Record<string, string>): Promise<T> {
@@ -368,6 +352,7 @@ const tiktok: Network = {
   },
 
   async prepare(to, piece) {
+    if (to.via === "buffer") return viaBuffer.prepare(to, piece);
     const { publish_id } =
       piece.kind === "reel"
         ? await tiktokCall<{ publish_id: string }>(to.token, "/post/publish/inbox/video/init/", { source_info: { source: "PULL_FROM_URL", video_url: piece.media[0] } })
@@ -382,6 +367,7 @@ const tiktok: Network = {
   },
 
   async check(to, remoteId) {
+    if (to.via === "buffer") return viaBuffer.check(to, remoteId);
     const { status, fail_reason } = await tiktokCall<{ status: string; fail_reason?: string }>(to.token, "/post/publish/status/fetch/", { publish_id: remoteId });
     if (status === "PUBLISH_COMPLETE") return { state: "published" };
     if (status === "SEND_TO_USER_INBOX") return { state: "inbox" };

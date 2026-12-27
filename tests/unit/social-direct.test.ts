@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "@/db";
 import { adminUsers, settings, socialAccounts, socialContent, socialPosts } from "@/db/schema";
 import { appKeys, appsInfo, clearPending, connectedAccounts, disconnectAccount, pendingAccounts, publishDirect, renewAccounts, saveAccounts, saveAppKeys, savePending, type Networks } from "@/lib/admin/direct";
+import { bufferAccounts } from "@/lib/admin/buffer";
 import { logins, NetworkError, networks, type Network } from "@/lib/admin/networks";
 import { testDb } from "./helpers/db";
 
@@ -297,6 +298,32 @@ describe("what each network is asked", () => {
     expect(calls[0]!.url).toContain("/post/publish/inbox/video/init/");
     answers({ status: 403, json: { error: { code: "spam_risk_too_many_pending_share" } } });
     await expect(networks.tiktok.prepare(to, reel)).rejects.toMatchObject({ kind: "refused", message: expect.stringContaining("5 borradores") });
+  });
+
+  it("TikTok through Buffer: finds the account and publishes at once", async () => {
+    let calls = answers({ data: { account: { organizations: [{ id: "o" }] } } }, { data: { channels: [{ id: "c1", name: "nanudi_shop", service: "tiktok" }, { id: "c2", name: "Nanudi", service: "facebook" }] } });
+    const [found, ...others] = await bufferAccounts("key");
+    expect(others).toEqual([]);
+    expect(found).toMatchObject({ externalId: "buffer:c1", name: "nanudi_shop (por Buffer)", tokens: { access: "key", via: "buffer" } });
+    expect(calls).toHaveLength(2);
+
+    const account = { externalId: "buffer:c1", token: "key", via: "buffer" as const };
+    calls = answers({ data: { createPost: { post: { id: "p" } } } });
+    expect(await networks.tiktok.prepare(account, reel)).toBe("p");
+    expect(calls[0]!.url).toContain("api.buffer.com");
+    answers({ data: { createPost: { message: "no" } } });
+    await expect(networks.tiktok.prepare(account, reel)).rejects.toMatchObject({ kind: "refused" });
+    answers({ status: 401, json: {} });
+    await expect(networks.tiktok.prepare(account, reel)).rejects.toMatchObject({ kind: "auth" });
+    answers({ status: 500, json: {} });
+    await expect(networks.tiktok.prepare(account, reel)).rejects.toMatchObject({ kind: "unsure", message: expect.stringContaining("Mira en Buffer") });
+
+    answers({ data: { post: { status: "sending", error: null } } });
+    expect(await networks.tiktok.check(account, "p")).toEqual({ state: "processing" });
+    answers({ data: { post: { status: "sent", error: null } } });
+    expect(await networks.tiktok.check(account, "p")).toEqual({ state: "published" });
+    answers({ data: { post: { status: "error", error: { message: "x" } } } });
+    expect(await networks.tiktok.check(account, "p")).toMatchObject({ state: "error" });
   });
 
   it("tells an expired authorisation from a server fault", async () => {
